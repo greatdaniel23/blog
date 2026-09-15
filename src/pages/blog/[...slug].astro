@@ -582,18 +582,27 @@ const aboutProp = post?.pillar_id ? [PILLAR_ABOUT[post.pillar_id]].filter(Boolea
 						<img
 							src={post.hero_image}
 							alt={heroAlt}
+							title={post.title}
+							width="1200"
+							height="675"
+							fetchpriority="high"
+							loading="eager"
+							decoding="async"
 							class="w-full h-64 md:h-96 object-cover"
 						/>
 					) : (
 						<Image
 							width={1200}
-							height={600}
+							height={675}
 							src={
 								images[
 									post.hero_image.replace("../../", "/src/")
 								].default
 							}
 							alt={heroAlt}
+							title={post.title}
+							fetchpriority="high"
+							loading="eager"
 							class="w-full h-64 md:h-96 object-cover"
 						/>
 					)}
