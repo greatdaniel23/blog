@@ -1,0 +1,420 @@
+[
+  {
+    "id": "lean-canvas",
+    "name": "Lean Canvas",
+    "tag": "Model bisnis",
+    "intro": "Petakan cara bisnis menciptakan nilai dan menghasilkan pendapatan. Gunakan canvas untuk memperlihatkan asumsi yang perlu diuji sebelum menambah investasi.",
+    "when": "Cocok untuk bisnis baru, penawaran baru, atau bisnis berjalan yang ingin meninjau ulang modelnya. Canvas yang terisi belum membuktikan adanya permintaan.",
+    "fields": [
+      [
+        "Problem",
+        "Tiga masalah pelanggan dan cara mereka mengatasinya sekarang."
+      ],
+      [
+        "Customer segments",
+        "Pelanggan spesifik dan calon pengguna awal yang paling membutuhkan solusi."
+      ],
+      [
+        "Unique value proposition",
+        "Manfaat utama yang jelas dan alasan memilih Anda."
+      ],
+      [
+        "Solution",
+        "Solusi minimum untuk masalah prioritas."
+      ],
+      [
+        "Channels",
+        "Cara menjangkau, menjual, dan melayani pelanggan."
+      ],
+      [
+        "Revenue streams",
+        "Sumber pendapatan, harga, serta pola transaksi."
+      ],
+      [
+        "Cost structure",
+        "Biaya tetap dan biaya variabel utama."
+      ],
+      [
+        "Key metrics",
+        "Ukuran kemajuan seperti transaksi, margin, atau pembelian ulang."
+      ],
+      [
+        "Unfair advantage",
+        "Keunggulan yang sulit ditiru; tulis belum ada bila belum terbukti."
+      ]
+    ],
+    "data": "Siapkan transaksi periode tertentu, biaya pelayanan, pertanyaan pelanggan, alasan membeli atau batal, serta alternatif kompetitor. Cantumkan sumber dan tanggal. Jika bisnis belum berjalan, gunakan wawancara dan observasi sebagai masukan awal.",
+    "example": "Ilustrasi villa: keluarga kesulitan memastikan kapasitas kamar dan biaya tambahan. Solusi awal adalah paket dua kamar dengan rincian harga total. Pendapatan berasal dari malam menginap; biaya variabel mencakup kebersihan dan sarapan. Tingkat booking dan margin per reservasi menjadi metrik. Dugaan bahwa transparansi harga menaikkan booking masih harus diuji.",
+    "steps": [
+      "Isi masalah dan segmen sebelum merancang solusi.",
+      "Hubungkan setiap manfaat dengan masalah tertentu.",
+      "Hitung logika pendapatan dan biaya tanpa mengarang angka yang belum ada.",
+      "Pilih asumsi yang jika keliru akan menggagalkan rencana, lalu buat Test Card."
+    ],
+    "mistake": "Mengisi setiap kotak dengan kalimat positif membuat canvas sulit diuji. Ubah 'pelayanan terbaik' menjadi janji yang spesifik dan bisa dibuktikan.",
+    "output": "Sajikan sembilan blok Lean Canvas. Untuk setiap blok, beri dasar bukti, interpretasi, asumsi, dan pertanyaan validasi. Periksa konsistensi masalah-solusi serta biaya-pendapatan. Usulkan satu eksperimen prioritas dan satu draft penawaran.",
+    "metric": "Keberhasilan latihan: sembilan blok saling konsisten, ketidakpastian terlihat, dan satu asumsi prioritas memiliki rencana uji.",
+    "source": [
+      [
+        "Ash Maurya / LEANSTACK",
+        "https://leanstack.com/"
+      ]
+    ]
+  },
+  {
+    "id": "value-proposition",
+    "name": "Value Proposition Canvas",
+    "tag": "Nilai pelanggan",
+    "intro": "Hubungkan kebutuhan pelanggan dengan manfaat yang benar-benar diberikan produk. Kerjakan satu segmen dalam satu canvas agar kebutuhan tidak tercampur.",
+    "when": "Gunakan ketika pesan penawaran terlalu umum, fitur banyak tetapi manfaat kurang jelas, atau pelanggan sering membandingkan harga.",
+    "fields": [
+      [
+        "Customer jobs",
+        "Tugas atau hasil yang ingin dicapai pelanggan, termasuk kebutuhan sosial dan emosional."
+      ],
+      [
+        "Pains",
+        "Hambatan, biaya, risiko, dan kekhawatiran saat mencapai hasil tersebut."
+      ],
+      [
+        "Gains",
+        "Hasil atau manfaat yang dianggap penting oleh pelanggan."
+      ],
+      [
+        "Products and services",
+        "Produk dan layanan yang benar-benar tersedia."
+      ],
+      [
+        "Pain relievers",
+        "Bagaimana produk mengurangi hambatan tertentu."
+      ],
+      [
+        "Gain creators",
+        "Bagaimana produk menghasilkan manfaat yang dicari."
+      ]
+    ],
+    "data": "Gunakan kutipan percakapan, wawancara pelanggan, keluhan, ulasan, dan alasan memilih kompetitor. Tanyakan pengalaman terakhir mereka, bukan sekadar apakah mereka menyukai ide Anda.",
+    "example": "Ilustrasi villa: job keluarga adalah menikmati liburan bersama tanpa koordinasi rumit. Pain-nya kamar terpisah dan biaya tambahan; gain-nya kebersamaan dan biaya yang mudah direncanakan. Villa dua kamar dan dapur mendukung job tersebut. Rincian biaya mengurangi ketidakpastian, tetapi fasilitas itu sendiri tidak membuktikan pelanggan bersedia membayar lebih.",
+    "steps": [
+      "Tentukan satu segmen dan situasi penggunaan.",
+      "Catat jobs, pains, gains dalam bahasa pelanggan lalu urutkan prioritas.",
+      "Pasangkan manfaat produk dengan kebutuhan yang spesifik.",
+      "Temukan klaim tanpa bukti dan uji melalui penawaran atau wawancara lanjutan."
+    ],
+    "mistake": "Jangan menempatkan fitur sebagai kebutuhan pelanggan. 'Kolam renang' adalah fitur; alasan menginginkannya bisa berbeda antarsegmen.",
+    "output": "Buat customer profile dan value map, lalu tabel hubungan kebutuhan-manfaat-bukti. Prioritaskan tiga kebutuhan, tunjukkan celah kecocokan, dan tulis satu value proposition serta draft pesan penawaran tanpa klaim yang tidak didukung.",
+    "metric": "Keberhasilan latihan: setiap manfaat memiliki kebutuhan pasangan, bukti pendukung, dan batas klaim yang jelas.",
+    "source": [
+      [
+        "Strategyzer / Value Proposition Canvas",
+        "https://www.strategyzer.com/library/the-value-proposition-canvas"
+      ]
+    ]
+  },
+  {
+    "id": "stp",
+    "name": "STP",
+    "tag": "Pilihan pasar",
+    "intro": "Segmentation, Targeting, dan Positioning membantu bisnis memilih siapa yang dilayani serta alasan spesifik agar mereka memilih bisnis tersebut.",
+    "when": "Gunakan sebelum menentukan pesan promosi dan channel, khususnya saat target masih ditulis sebagai 'semua orang'.",
+    "fields": [
+      [
+        "Segmentation",
+        "Kelompok pelanggan menurut kebutuhan, perilaku membeli, lokasi, atau situasi penggunaan."
+      ],
+      [
+        "Targeting",
+        "Segmen prioritas beserta bukti kebutuhan, daya beli, akses, dan kemampuan bisnis melayaninya."
+      ],
+      [
+        "Positioning",
+        "Manfaat pembeda, alternatif pembanding, dan bukti yang mendukung posisi bisnis."
+      ]
+    ],
+    "data": "Kelompokkan transaksi berdasarkan kebutuhan atau tujuan pembelian. Bandingkan margin, frekuensi membeli, biaya menjangkau, serta keluhan. Data usia dan gender saja belum menjelaskan mengapa orang membeli.",
+    "example": "Ilustrasi villa: bandingkan keluarga, pasangan, dan remote worker. Pilih keluarga bila tata kamar, permintaan aktual, dan margin mendukungnya. Positioning sementara: villa dua kamar untuk keluarga yang ingin tinggal bersama dengan rincian biaya jelas. Jangan menjanjikan 'paling aman untuk anak' tanpa bukti fasilitas dan pemeriksaan yang memadai.",
+    "steps": [
+      "Buat dua sampai empat segmen yang kebutuhannya benar-benar berbeda.",
+      "Bandingkan kebutuhan, potensi margin, kemudahan akses, dan kecocokan pelayanan.",
+      "Pilih satu segmen utama dengan alasan dan trade-off.",
+      "Rumuskan positioning lalu cek konsistensinya dengan produk dan pengalaman pelanggan."
+    ],
+    "mistake": "Persona fiktif yang detail tidak menggantikan data. Skor segmen adalah alat diskusi, bukan fakta ilmiah tentang pasar.",
+    "output": "Buat perbandingan segmen menggunakan kriteria kebutuhan, margin, akses, persaingan, dan kemampuan melayani. Bedakan skor berbasis data dari penilaian sementara. Rekomendasikan satu target utama dan positioning dengan alasan, trade-off, serta draft headline.",
+    "metric": "Keberhasilan latihan: pilihan target memiliki bukti dan konsekuensi yang jelas; positioning dapat dipenuhi bisnis.",
+    "source": [
+      [
+        "OpenStax / Product Positioning",
+        "https://openstax.org/books/principles-marketing/pages/5-6-product-positioning"
+      ]
+    ]
+  },
+  {
+    "id": "marketing-mix",
+    "name": "Marketing Mix 4Ps",
+    "tag": "Keputusan marketing",
+    "intro": "Selaraskan Product, Price, Place, dan Promotion dengan target pelanggan. Masalah penjualan bisa berasal dari penawaran, harga, akses pembelian, atau komunikasi.",
+    "when": "Gunakan setelah memilih target dan manfaat utama. Cocok untuk merancang peluncuran atau memeriksa mengapa penawaran belum menghasilkan transaksi.",
+    "fields": [
+      [
+        "Product",
+        "Manfaat, fitur, kualitas, pengalaman, dan batas layanan yang dijual."
+      ],
+      [
+        "Price",
+        "Harga total, biaya, margin, syarat pembayaran, dan pembanding pelanggan."
+      ],
+      [
+        "Place",
+        "Tempat pelanggan menemukan dan membeli, distribusi, serta hambatan transaksi."
+      ],
+      [
+        "Promotion",
+        "Pesan, bukti, channel komunikasi, anggaran, dan ajakan bertindak."
+      ]
+    ],
+    "data": "Siapkan penawaran saat ini, rincian biaya, pertanyaan harga, proses pembelian, sumber pelanggan, dan data penjualan per channel. Periksa pengalaman membeli sendiri dari awal sampai akhir.",
+    "example": "Ilustrasi villa: Product adalah paket dua kamar dan sarapan; Price menyatakan total biaya serta syarat pembatalan; Place adalah website dan WhatsApp yang tersambung ke proses reservasi; Promotion menjelaskan kapasitas dan aktivitas keluarga. Penawaran harus sama di iklan, halaman, dan balasan staf.",
+    "steps": [
+      "Nyatakan satu target dan tujuan bisnis.",
+      "Periksa setiap P beserta bukti masalahnya.",
+      "Pilih satu perubahan prioritas berdasarkan dampak dan kemampuan eksekusi.",
+      "Buat materi atau alur baru lalu uji dengan ukuran keberhasilan yang jelas."
+    ],
+    "mistake": "Menambah iklan ketika proses reservasi bermasalah dapat memperbesar pemborosan. Diskon juga perlu dinilai dari margin, bukan omzet saja.",
+    "output": "Buat tabel empat P: kondisi sekarang, bukti, masalah, perubahan, dan ukuran hasil. Periksa konsistensi antar-P. Pilih satu prioritas serta buat draft penawaran dan CTA yang dapat langsung diuji.",
+    "metric": "Keberhasilan latihan: perubahan memiliki alasan, penanggung jawab, batas biaya, dan metrik transaksi atau margin.",
+    "source": [
+      [
+        "American Marketing Association / Four Ps",
+        "https://www.ama.org/marketing-news/the-four-ps-of-marketing/"
+      ]
+    ]
+  },
+  {
+    "id": "swot",
+    "name": "SWOT dan TOWS",
+    "tag": "Prioritas strategis",
+    "intro": "SWOT memisahkan kekuatan dan kelemahan internal dari peluang dan ancaman eksternal. TOWS membantu menghubungkan temuan tersebut menjadi pilihan tindakan.",
+    "when": "Gunakan untuk satu keputusan yang jelas, misalnya meningkatkan penjualan langsung atau memasuki segmen baru. SWOT yang terlalu umum sulit ditindaklanjuti.",
+    "fields": [
+      [
+        "Strengths",
+        "Kemampuan internal yang terbukti membantu keputusan ini."
+      ],
+      [
+        "Weaknesses",
+        "Keterbatasan internal yang menghambat hasil."
+      ],
+      [
+        "Opportunities",
+        "Perubahan eksternal yang berpotensi dimanfaatkan."
+      ],
+      [
+        "Threats",
+        "Perubahan eksternal yang dapat merugikan bisnis."
+      ]
+    ],
+    "data": "Gunakan kinerja operasi, margin, ulasan, kapasitas tim, dan data kompetitor atau pasar dengan tanggal sumber. Bedakan kondisi internal yang bisa dikendalikan dari perubahan lingkungan.",
+    "example": "Ilustrasi villa: S berupa ulasan yang menyebut kebersihan; W berupa respons reservasi lambat; O berupa permintaan keluarga yang terlihat dalam pencarian atau inquiry; T berupa pesaing dengan paket serupa. Strategi WO: perbaiki proses respons sebelum memperluas kampanye keluarga. Setiap pernyataan tetap perlu bukti pada bisnis nyata.",
+    "steps": [
+      "Tulis keputusan dan periode analisis.",
+      "Batasi tiap kuadran pada tiga temuan paling relevan.",
+      "Susun SO, WO, ST, dan WT: manfaatkan kekuatan, perbaiki kelemahan, dan hadapi perubahan eksternal.",
+      "Pilih satu tindakan dengan alasan dampak, biaya, ketergantungan, dan ketidakpastian."
+    ],
+    "mistake": "'AI adalah peluang' terlalu luas. Jelaskan peluang bagi pelanggan atau operasi tertentu, bukti perubahan, dan bagaimana bisnis dapat merespons.",
+    "output": "Susun SWOT berbasis bukti, lalu empat opsi TOWS: SO, WO, ST, WT. Jelaskan kaitan setiap opsi dengan temuan. Pilih prioritas dengan trade-off, tindakan 30 hari, penanggung jawab, dan indikator.",
+    "metric": "Keberhasilan latihan: setiap temuan mempunyai sumber atau label asumsi dan menghasilkan pilihan tindakan yang masuk akal.",
+    "source": [
+      [
+        "CIPD / SWOT Analysis",
+        "https://www.cipd.org/en/knowledge/factsheets/swot-analysis-factsheet/"
+      ]
+    ]
+  },
+  {
+    "id": "test-card",
+    "name": "Experiment Test Card",
+    "tag": "Validasi keputusan",
+    "intro": "Ubah dugaan menjadi pengujian yang dapat menghasilkan bukti. Tetapkan hipotesis, metode, metrik, dan kriteria keputusan sebelum melihat hasil.",
+    "when": "Gunakan ketika keputusan penting masih bergantung pada asumsi. Pilih eksperimen kecil yang menjawab pertanyaan paling berpengaruh.",
+    "fields": [
+      [
+        "Hypothesis",
+        "Satu dugaan spesifik tentang pelanggan atau perilaku yang bisa diuji."
+      ],
+      [
+        "Test",
+        "Perubahan yang diuji, peserta, pembanding, dan cara pengumpulan data."
+      ],
+      [
+        "Metric",
+        "Metrik utama, definisi pembilang dan penyebut, serta sumber pencatatan."
+      ],
+      [
+        "Decision criteria",
+        "Ambang keputusan, batas biaya, periode, dan syarat data cukup."
+      ]
+    ],
+    "data": "Siapkan baseline, volume pelanggan, definisi transaksi, biaya, dan sumber traffic. Catat faktor pengganggu seperti musim, perubahan harga, dan ketersediaan produk.",
+    "example": "Ilustrasi: uji apakah rincian harga total meningkatkan inquiry berkualitas. Bagikan pengunjung yang sebanding ke versi lama dan baru secara acak bila memungkinkan. Ukur inquiry berkualitas per pengunjung unik; pantau booking dan margin. Tentukan kebutuhan sampel sesuai baseline dan perubahan minimum yang penting. Dua minggu adalah jadwal evaluasi, bukan bukti otomatis bahwa sampel cukup.",
+    "steps": [
+      "Pilih satu hipotesis dan satu perubahan utama.",
+      "Tentukan metrik, pembanding, periode, dan batas biaya sebelum tes.",
+      "Buat materi uji serta pastikan pencatatan berjalan.",
+      "Evaluasi mendukung, tidak mendukung, atau belum cukup bukti; catat langkah berikutnya."
+    ],
+    "mistake": "Perbandingan sebelum-sesudah dapat dipengaruhi musim dan channel. Hasil kecil atau singkat tidak cukup untuk menyimpulkan sebab-akibat.",
+    "output": "Buat Test Card berisi hipotesis, metode, metrik, kriteria keputusan, biaya, penanggung jawab, dan risiko bias. Jika baseline belum ada, usulkan pilot pengukuran. Buat draft dua varian materi uji dan format pencatatan hasil. Jangan mengarang kebutuhan sampel.",
+    "metric": "Keberhasilan latihan: tes dapat membantah hipotesis, memiliki aturan evaluasi, serta mengakui hasil yang belum konklusif.",
+    "source": [
+      [
+        "Strategyzer / Validate Your Ideas with the Test Card",
+        "https://www.strategyzer.com/library/validate-your-ideas-with-the-test-card"
+      ]
+    ]
+  },
+  {
+    "id": "seo",
+    "name": "SEO",
+    "tag": "Pencarian organik",
+    "intro": "Search Engine Optimization membantu mesin pencari memahami halaman dan membantu pelanggan menemukan jawaban yang relevan. Fokuskan optimasi pada kebutuhan pencarian yang berhubungan dengan bisnis.",
+    "when": "Gunakan untuk mengaudit halaman yang ada atau merancang halaman layanan. Ranking, traffic, dan hasil bisnis harus dibaca bersama.",
+    "fields": [
+      [
+        "Tujuan dan halaman",
+        "URL prioritas, produk, target lokasi, dan hasil bisnis yang diharapkan."
+      ],
+      [
+        "Search intent",
+        "Pertanyaan pelanggan dan maksud pencariannya: belajar, membandingkan, atau membeli."
+      ],
+      [
+        "Data pencarian",
+        "Query, halaman, impressions, clicks, CTR, posisi, negara, dan periode dari Search Console."
+      ],
+      [
+        "Kondisi teknis",
+        "Indexing, crawlability, status HTTP, canonical, internal link, serta tampilan mobile."
+      ],
+      [
+        "Konten dan hasil",
+        "Isi halaman, bukti produk, CTA, serta leads atau transaksi organik."
+      ]
+    ],
+    "data": "Ekspor Search Console dengan periode yang konsisten, periksa URL Inspection, dan cocokkan landing page dengan data transaksi. Pisahkan query merek dari nonmerek. Anonimkan data pelanggan sebelum memasukkannya ke AI.",
+    "example": "Ilustrasi villa: halaman dua kamar mendapat impressions untuk pencarian keluarga tetapi judulnya umum. Periksa kecocokan isi, kapasitas, harga, dan maksud pencarian sebelum mengubah judul. CTR yang rendah saja belum membuktikan judul buruk karena posisi, perangkat, dan tampilan hasil pencarian ikut memengaruhi.",
+    "steps": [
+      "Pilih halaman yang penting bagi transaksi.",
+      "Pastikan halaman dapat diakses, diindeks, dan ditemukan melalui internal link.",
+      "Perbaiki jawaban pelanggan, struktur judul, bukti, serta proses lanjutannya.",
+      "Catat tanggal perubahan dan evaluasi query, traffic relevan, serta transaksi dengan mempertimbangkan musim."
+    ],
+    "mistake": "Jangan membuat banyak halaman serupa hanya untuk variasi kata kunci. Tidak ada template atau jumlah kata yang menjamin peringkat pertama.",
+    "output": "Audit hanya data atau halaman yang benar-benar dapat diakses. Jika tidak bisa browsing, minta isi halaman dan ekspor data. Susun temuan terverifikasi, dugaan, prioritas dampak-usaha, lalu draft title, deskripsi, struktur halaman, internal link, dan CTA. Jangan mengarang volume pencarian atau ranking.",
+    "metric": "Pantau klik relevan, leads berkualitas, transaksi, dan nilai bisnis. Posisi rata-rata dan CTR membantu diagnosis, bukan satu-satunya definisi sukses.",
+    "source": [
+      [
+        "Google Search Central / SEO Starter Guide",
+        "https://developers.google.com/search/docs/fundamentals/seo-starter-guide"
+      ]
+    ]
+  },
+  {
+    "id": "geo",
+    "name": "GEO",
+    "tag": "Visibilitas dalam jawaban AI",
+    "intro": "Generative Engine Optimization adalah pendekatan untuk membuat informasi bisnis lebih mudah ditemukan, dipahami, dan dirujuk oleh sistem jawaban AI. Istilah dan praktiknya masih berkembang.",
+    "when": "Gunakan sebagai pelengkap SEO dan kualitas informasi bisnis. Perilaku ChatGPT, Google AI, dan platform lain tidak identik.",
+    "fields": [
+      [
+        "Entitas bisnis",
+        "Nama, kategori, lokasi, layanan, dan fakta bisnis yang konsisten."
+      ],
+      [
+        "Pertanyaan pelanggan",
+        "Pertanyaan rekomendasi, perbandingan, dan kebutuhan spesifik yang ingin dipantau."
+      ],
+      [
+        "Sumber dan bukti",
+        "Halaman resmi, spesifikasi, penulis, pengalaman langsung, dan referensi kredibel."
+      ],
+      [
+        "Akses konten",
+        "Ketersediaan teks, indexing, internal link, dan pengaturan akses crawler sesuai platform."
+      ],
+      [
+        "Catatan pengamatan",
+        "Platform, model atau mode, tanggal, bahasa, lokasi, prompt, jawaban, dan URL rujukan."
+      ]
+    ],
+    "data": "Buat daftar pertanyaan tetap dan simpan hasil pengamatan beserta kondisi tes. Periksa apakah bisnis hanya disebut atau benar-benar diberi tautan sumber. Audit informasi resmi dan profil publik untuk konsistensi.",
+    "example": "Ilustrasi villa: buat halaman yang menjawab kapasitas kamar, fasilitas, akses, dan syarat pemesanan berdasarkan fakta. Uji beberapa pertanyaan keluarga secara berkala. Jika villa muncul satu kali, catat sebagai satu pengamatan; itu tidak membuktikan posisi tetap atau preferensi semua pengguna AI.",
+    "steps": [
+      "Perbaiki fondasi SEO dan informasi entitas.",
+      "Tambahkan jawaban yang jelas dengan bukti serta tanggal pembaruan yang jujur.",
+      "Amati pertanyaan yang sama pada kondisi yang dicatat.",
+      "Evaluasi penyebutan, rujukan, akurasi jawaban, referral, dan hasil bisnis jika dapat ditelusuri."
+    ],
+    "mistake": "Google menyatakan tidak ada persyaratan teknis tambahan atau schema khusus untuk tampil di AI Overviews dan AI Mode. File AI tambahan bukan jaminan visibilitas. Jangan menjanjikan urutan rekomendasi AI.",
+    "output": "Pisahkan prinsip yang didukung dokumentasi platform dari hipotesis optimasi. Audit konsistensi entitas dan bukti, lalu buat draft halaman jawaban serta protokol pengamatan. Jangan mengklaim telah menguji platform jika belum. Beri batas interpretasi terhadap mention rate dan referral.",
+    "metric": "Mention rate = pengamatan yang menyebut bisnis / total pengamatan valid dalam sampel. Citation rate mengukur pengamatan yang merujuk URL bisnis. Keduanya adalah ukuran sampel, bukan pangsa pasar AI.",
+    "source": [
+      [
+        "Google Search Central / AI Features and Your Website",
+        "https://developers.google.com/search/docs/appearance/ai-features"
+      ]
+    ]
+  },
+  {
+    "id": "google-ads",
+    "name": "Google Ads",
+    "tag": "Akuisisi berbayar",
+    "intro": "Hubungkan pencarian berintensi, penawaran, landing page, dan pengukuran transaksi. Modul ini berfokus pada perencanaan kampanye Search agar murid dapat memahami keputusan sebelum mengeluarkan anggaran.",
+    "when": "Gunakan ketika bisnis memiliki penawaran jelas, kapasitas melayani, halaman yang layak, dan definisi konversi yang dapat diverifikasi.",
+    "fields": [
+      [
+        "Tujuan bisnis",
+        "Transaksi atau lead berkualitas yang ingin dicapai dan definisinya."
+      ],
+      [
+        "Penawaran dan target",
+        "Produk, lokasi, bahasa, pelanggan, serta alasan memilih."
+      ],
+      [
+        "Budget dan ekonomi",
+        "Batas belanja, margin, nilai transaksi, dan biaya akuisisi yang dapat diterima."
+      ],
+      [
+        "Keyword dan intent",
+        "Tema pencarian, search terms aktual bila ada, serta kata negatif yang relevan."
+      ],
+      [
+        "Landing page dan tracking",
+        "URL, CTA, conversion action, nilai transaksi, dan pemeriksaan duplikasi."
+      ]
+    ],
+    "data": "Siapkan spend, clicks, search terms, conversion actions, nilai konversi, dan hasil penjualan aktual pada periode serta mata uang yang sama. Bedakan klik WhatsApp, lead berkualitas, dan pembelian.",
+    "example": "Ilustrasi perhitungan: belanja Rp1.000.000 menghasilkan 10 booking terverifikasi dan revenue Rp5.000.000. CPA booking = Rp100.000; ROAS = 5x. Angka itu belum menunjukkan laba karena biaya pelayanan belum dikurangi. Jika yang tercatat hanya 10 klik WhatsApp, sebut biaya per klik WhatsApp, bukan CPA booking.",
+    "steps": [
+      "Tetapkan konversi bisnis dan uji pencatatannya.",
+      "Kelompokkan tema pencarian berdasarkan intent dan cocokkan dengan landing page.",
+      "Buat iklan faktual, lokasi, bahasa, negative keywords, dan batas anggaran.",
+      "Tinjau kualitas lead, search terms, conversion lag, serta hasil bisnis sebelum mengubah bidding atau memperluas anggaran."
+    ],
+    "mistake": "Primary actions dapat dipakai bidding ketika campaign mengoptimalkan goal terkait. Secondary biasanya untuk observasi; custom goals memiliki pengecualian. Jangan menyamakan semua conversion actions atau mengandalkan ROAS tanpa memeriksa tracking.",
+    "output": "Buat draft kampanye Search, tema ad group, keyword, negative keywords, landing-page checklist, dan conversion plan. Beri 5 headline maksimal 30 karakter dan 3 deskripsi maksimal 90 karakter beserta hitungan karakter. Jangan mengarang CPC atau menjamin ROAS. Usulkan evaluasi berdasarkan budget dan kualitas data.",
+    "metric": "CPA = biaya / konversi bisnis terverifikasi. ROAS = nilai konversi teratribusi / biaya iklan. Periksa attribution window, pembatalan, dan duplikasi; hasil teratribusi tidak otomatis membuktikan dampak inkremental.",
+    "source": [
+      [
+        "Google Ads / Conversion Actions",
+        "https://support.google.com/google-ads/answer/11461796"
+      ],
+      [
+        "Google Ads / Responsive Search Ads",
+        "https://support.google.com/google-ads/answer/7684791"
+      ]
+    ]
+  }
+]

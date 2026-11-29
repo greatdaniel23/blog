@@ -1,0 +1,67 @@
+---
+export const prerender = true;
+---
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Marketing Prompt Lab | Alpha Digital Agency</title>
+  <meta name="description" content="Ubah data bisnis menjadi prompt AI dengan Lean Canvas, Value Proposition Canvas, STP, 4Ps, SWOT, dan Test Card. Dilengkapi sembilan workbook PDF Alpha."/>
+  <link rel="canonical" href="https://alphadigitalagency.id/marketing-lab"/>
+  <link rel="stylesheet" href="/marketing-lab/style.css"/>
+</head>
+<body>
+<a class="skip" href="#workspace">Langsung ke form</a>
+<header class="top"><a class="brand" href="/">Alpha<span>.</span></a><span class="top-label">LEARNING / MARKETING LAB</span><a href="/kelas">Kembali ke kelas ↗</a></header>
+<main>
+  <section class="hero">
+    <div><p class="eyebrow">RETHINKING MARKETING IN THE AI ERA</p><h1>Data bisnis Anda.<br/>Pertanyaan yang<br/><em>lebih tepat.</em></h1>
+    <p class="lead">Pahami fondasi, tentukan keputusan, lalu buat sesuatu. Susun prompt dari konteks bisnis Anda dan gunakan di AI pilihan Anda.</p></div>
+    <aside class="hero-guide"><span class="large-number">06</span><p>FRAMEWORK UNTUK BERPIKIR</p><ol><li>Pilih tools yang sesuai masalah.</li><li>Isi konteks dan data yang diketahui.</li><li>Salin prompt ke AI Anda.</li><li>Periksa jawabannya dengan bukti.</li></ol><a href="#library">Unduh 9 workbook PDF ↓</a></aside>
+  </section>
+  <section class="lab"><div class="section-top"><p class="eyebrow">01 / PILIH KERANGKA</p><p>Tidak harus mengisi semuanya. Mulai dari masalah Anda.</p></div>
+    <nav id="tools" aria-label="Pilih framework"></nav>
+    <p id="loading" role="status">Menyiapkan form…</p><noscript>Aktifkan JavaScript untuk membuat prompt. Semua PDF tetap dapat diunduh di bawah.</noscript>
+    <div id="workspace" hidden>
+      <div class="intro"><div><p class="eyebrow">02 / KONTEKS DAN DATA</p><h2 id="tool-name"></h2><p id="tool-intro"></p><p id="when" class="muted"></p></div><a id="pdf-link" class="button secondary" href="/marketing-lab/pdf/lean-canvas.pdf" download>Workbook PDF ↗</a></div>
+      <div class="columns"><form id="lab-form">
+        <fieldset><legend>Konteks bisnis</legend><p class="hint">Tiga isian bertanda * wajib. Yang belum diketahui boleh dikosongkan.</p>
+          <label for="business">Nama bisnis *</label><input id="business" required maxlength="200" placeholder="Contoh: Villa Keluarga Ubud"/>
+          <label for="description">Produk, pelanggan, dan lokasi *</label><textarea id="description" required maxlength="6000" rows="3" placeholder="Apa yang dijual, siapa yang dilayani, dan di mana?"></textarea>
+          <label for="goal">Keputusan atau tujuan *</label><textarea id="goal" required maxlength="6000" rows="2" placeholder="Contoh: memilih segmen utama untuk paket menginap baru."></textarea>
+          <label for="evidence">Data, sumber, dan periode</label><textarea id="evidence" maxlength="12000" rows="4" placeholder="Contoh: catatan 20 inquiry selama Oktober; sebutkan sumber dan mana yang masih dugaan."></textarea>
+          <label for="constraints">Batas anggaran, waktu, dan kapasitas</label><textarea id="constraints" maxlength="6000" rows="2" placeholder="Contoh: uji selama 30 hari dengan tim 2 orang."></textarea>
+        </fieldset>
+        <fieldset><legend>Masukan untuk framework</legend><div id="tool-fields"></div></fieldset>
+        <label for="language">Bahasa jawaban AI</label><select id="language"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select>
+        <div class="form-footer"><span id="completion"></span><button type="submit" class="button primary">Buat prompt ↗</button></div>
+        <button id="reset" type="button" class="text-button">Hapus semua isian</button>
+      </form>
+      <aside class="guide"><p class="eyebrow">CATATAN SEBELUM MENGISI</p><h3>Bukti dulu.<br/>Kesimpulan kemudian.</h3><p id="data-help"></p>
+        <dl><dt>Bukti</dt><dd>Informasi dengan sumber dan tanggal yang dapat diperiksa.</dd><dt>Interpretasi</dt><dd>Kesimpulan sementara dari informasi yang ada.</dd><dt>Asumsi</dt><dd>Dugaan yang masih membutuhkan pengujian.</dd></dl>
+        <button id="example" class="button secondary" type="button" aria-expanded="false" aria-controls="example-panel">Lihat contoh villa</button>
+        <div id="example-panel" hidden><p class="eyebrow">ILUSTRASI, BUKAN DATA AKTUAL</p><p id="example-text"></p></div>
+        <p class="privacy">Prompt dibuat di browser, tanpa panggilan ke layanan AI. Isian hanya bertahan selama halaman ini terbuka. Hindari memasukkan identitas pelanggan atau data rahasia ke prompt yang akan Anda bagikan.</p>
+      </aside></div>
+      <section id="result" class="result"><div class="section-top"><div><p class="eyebrow">03 / GUNAKAN DI AI ANDA</p><h2>Prompt siap dibawa.</h2></div><div class="actions"><button id="copy" type="button" class="button primary" disabled>Salin prompt</button><button id="download" type="button" class="button secondary" disabled>Unduh .txt</button></div></div>
+      <p id="output-note"></p><label class="sr-only" for="output">Prompt yang dihasilkan</label><textarea id="output" rows="16" readonly placeholder="Prompt Anda akan muncul di sini."></textarea><p id="status" role="status" aria-live="polite"></p>
+      <p class="hint">Tempel ke ChatGPT, Claude, Gemini, atau AI lain. Kemampuan membaca file dan browsing bergantung pada AI yang Anda gunakan. Selalu periksa fakta dan rekomendasinya.</p></section>
+    </div>
+  </section>
+  <section id="library" class="library"><p class="eyebrow">04 / MATERI KELAS</p><h2>Pahami sebelum mengeksekusi.</h2><p>Sembilan workbook PDF. Masing-masing berisi fondasi, contoh, lembar kerja, dan prompt latihan.</p>
+    <div class="pdf-grid">
+      <a href="/marketing-lab/pdf/lean-canvas.pdf" download><span>01 / MODEL BISNIS</span><strong>Lean Canvas</strong><small>4 halaman · PDF ↓</small></a>
+      <a href="/marketing-lab/pdf/value-proposition.pdf" download><span>02 / NILAI PELANGGAN</span><strong>Value Proposition Canvas</strong><small>4 halaman · PDF ↓</small></a>
+      <a href="/marketing-lab/pdf/stp.pdf" download><span>03 / PILIHAN PASAR</span><strong>STP</strong><small>4 halaman · PDF ↓</small></a>
+      <a href="/marketing-lab/pdf/marketing-mix.pdf" download><span>04 / KEPUTUSAN MARKETING</span><strong>Marketing Mix 4Ps</strong><small>4 halaman · PDF ↓</small></a>
+      <a href="/marketing-lab/pdf/swot.pdf" download><span>05 / PRIORITAS STRATEGIS</span><strong>SWOT dan TOWS</strong><small>4 halaman · PDF ↓</small></a>
+      <a href="/marketing-lab/pdf/test-card.pdf" download><span>06 / VALIDASI</span><strong>Experiment Test Card</strong><small>4 halaman · PDF ↓</small></a>
+      <a href="/marketing-lab/pdf/seo.pdf" download><span>07 / PENCARIAN ORGANIK</span><strong>SEO</strong><small>4 halaman · PDF ↓</small></a>
+      <a href="/marketing-lab/pdf/geo.pdf" download><span>08 / JAWABAN AI</span><strong>GEO</strong><small>4 halaman · PDF ↓</small></a>
+      <a href="/marketing-lab/pdf/google-ads.pdf" download><span>09 / AKUISISI BERBAYAR</span><strong>Google Ads</strong><small>4 halaman · PDF ↓</small></a>
+    </div>
+  </section>
+</main>
+<footer><a class="brand" href="/">Alpha<span>.</span></a><p>Rethinking Marketing in the AI Era<br/>Data → Pemahaman → Keputusan → Karya</p><a href="/privacy-policy">Kebijakan privasi</a></footer>
+<script type="module" src="/marketing-lab/app.js" is:inline></script>
+</body></html>
