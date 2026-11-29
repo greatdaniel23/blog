@@ -4,6 +4,8 @@
     "/*"
   ],
   "exclude": [
+    "/marketing-lab",
+    "/marketing-lab/*",
     "/_astro/*",
     "/assets/*",
     "/fonts/*",

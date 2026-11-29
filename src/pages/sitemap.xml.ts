@@ -59,6 +59,7 @@ const STATIC_ROUTES: StaticRouteConfig[] = [
   { path: '/en/google-ads-bali', changefreq: 'weekly', priority: '0.9', altPath: '/google-ads-bali', lang: 'en' },
 
   // Classes / Training (Indonesian)
+  { path: '/marketing-lab', changefreq: 'monthly', priority: '0.6', lang: 'id' },
   { path: '/kelas', changefreq: 'monthly', priority: '0.5', altPath: '/en/kelas', lang: 'id' },
   { path: '/kelas/digital-marketing-fundamental', changefreq: 'monthly', priority: '0.4', altPath: '/en/kelas/digital-marketing-fundamental', lang: 'id' },
   { path: '/kelas/google-ads', changefreq: 'monthly', priority: '0.4', altPath: '/en/kelas/google-ads', lang: 'id' },
