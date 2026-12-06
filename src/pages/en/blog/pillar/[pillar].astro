@@ -1,0 +1,9 @@
+---
+import PillarPage from "../../../blog/pillar/[pillar].astro";
+// A page returning Response must do so before the shared component starts.
+const pillar = await Astro.locals.runtime.env.DB.prepare(
+  "SELECT pillar_id FROM content_pillars WHERE pillar_id = ?",
+).bind(Astro.params.pillar).first();
+if (!pillar) return new Response(null, { status: 404, statusText: "Not Found" });
+---
+<PillarPage />

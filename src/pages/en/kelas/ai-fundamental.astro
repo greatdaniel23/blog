@@ -1,0 +1,235 @@
+---
+import SwissLayout from "../../../components/SwissLayout.astro";
+import Icon from "../../../components/Icon.astro";
+
+export const prerender = false;
+
+const BUILD_TAG = "en-kelas-ai-fundamental-online-free-v2-2026-10-01";
+
+const caseStudiesEn = [
+  { icon: 'analytics', title: 'Excel to Descriptive Analytics', desc: 'Automated data synthesis tools turning thousands of spreadsheet rows into clear executive summaries.' },
+  { icon: 'sports_esports', title: 'Primary Math Game Apps', desc: 'Interactive educational math games built for Grade 1 elementary students across 5 curriculum standards.' },
+  { icon: 'translate', title: 'Mandarin Learning Application', desc: 'Thematic vocabulary and Chinese character learning app created for Grade 2 elementary pupils.' },
+  { icon: 'smart_toy', title: 'Multiple Agentic (15+ Virtual Staff)', desc: 'Autonomous multi-agent architecture where 15+ specialized AI agents run agency operations, coding, and SEO.' },
+  { icon: 'language', title: 'Solid SEO Foundation Websites', desc: 'High-speed websites built with bulletproof schema and information architecture that rank at the top of Google.' },
+  { icon: 'inventory', title: 'TikTok Live Operations Engine', desc: 'Operational tooling automating live-commerce order records, customer CRM, shipping tracking, and inventory sync.' },
+  { icon: 'hotel', title: 'Hotel Booking Engine', desc: 'Commission-free direct booking engine built for Bali boutique hotels and private pool luxury villas.' },
+  { icon: 'support_agent', title: 'Enterprise AI Agents & Chatbots', desc: 'Knowledge-grounded AI conversational agents handling customer inquiries 24/7 with human handoff.' },
+];
+---
+
+<SwissLayout
+  title="Free Online Masterclass: Accelerate Your Business with AI — Alpha Digital Agency"
+  description="100% Free Online Workshop with Daniel Santoso. Learn practical AI methods to accelerate your business operations, based on 2 years of battle-tested development."
+  currentPage="kelas"
+>
+  <Fragment slot="head">
+    <!-- build:{BUILD_TAG} -->
+  </Fragment>
+
+  <section class="pt-28 md:pt-40 pb-16 px-6 max-w-3xl mx-auto">
+    <nav class="mb-6">
+      <a href="/en/kelas" class="inline-flex items-center gap-1 text-xs font-mono uppercase tracking-widest text-primary hover:underline">
+        <Icon name="arrow_back" class="text-[16px]" />
+        All Classes
+      </a>
+    </nav>
+
+    <!-- Badge -->
+    <div class="inline-flex items-center gap-2 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border-2 border-emerald-600 px-4 py-1.5 text-xs font-mono font-bold tracking-widest uppercase mb-6 shadow-sm">
+      <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+      LIVE ONLINE WORKSHOP · 100% FREE
+    </div>
+
+    <h1 class="text-4xl md:text-5xl font-black tracking-tight text-emerald-dark dark:text-white mb-4">
+      Accelerate Your Business with <span class="text-primary">Real-World AI</span>
+    </h1>
+    <p class="text-lg text-emerald-mid dark:text-gray-400 mb-10 leading-relaxed">
+      In 2022, I started teaching digital marketing. Today in 2026, the marketing landscape is radically different. After 2 years of intense hands-on AI building, it's time to share these lessons with you — completely free.
+    </p>
+
+    <!-- Personal Note -->
+    <div class="border-2 border-charcoal dark:border-white p-6 bg-white dark:bg-slate-900 shadow-sm mb-12">
+      <div class="flex items-center gap-3 mb-3 pb-3 border-b border-gray-100 dark:border-gray-800">
+        <div class="w-10 h-10 rounded-full bg-primary/20 text-primary font-bold flex items-center justify-center font-mono">
+          DS
+        </div>
+        <div>
+          <h3 class="font-bold text-sm text-charcoal dark:text-white">A Personal Note from Daniel Santoso</h3>
+          <p class="text-xs text-gray-500 font-mono">Founder, Alpha Digital Agency</p>
+        </div>
+      </div>
+      <p class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed italic mb-3">
+        "Over the past two years, I didn't just read about AI. I built tools to transform messy Excel sheets into executive reports, created multi-agent systems with over 15 virtual staff, built TikTok Live order automation, hotel booking engines, and intelligent customer agents. The goal of this workshop is simple: to empower you to use AI to speed up your real-world business."
+      </p>
+      <p class="text-xs font-bold text-primary">
+        This class is conducted LIVE ONLINE and is 100% FREE of charge.
+      </p>
+    </div>
+
+    <!-- Battle-Tested Portfolio -->
+    <div class="mb-12">
+      <h2 class="text-xl font-bold text-emerald-dark dark:text-white mb-2">2 Years of Hands-On AI Implementations</h2>
+      <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">Real projects that will be dissected and demonstrated during the class:</p>
+      
+      <div class="grid gap-3 sm:grid-cols-2">
+        {caseStudiesEn.map((item, idx) => (
+          <div class="border border-gray-200 dark:border-gray-800 rounded-lg p-4 bg-white dark:bg-slate-900 shadow-sm">
+            <div class="flex items-center gap-2 mb-1.5">
+              <Icon name={item.icon} class="text-primary text-xl" />
+              <h3 class="font-bold text-sm text-charcoal dark:text-white">{item.title}</h3>
+            </div>
+            <p class="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">{item.desc}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <!-- Registration Section -->
+    <div id="register" class="border-2 border-charcoal dark:border-white p-6 sm:p-8 bg-white dark:bg-slate-900 shadow-premium">
+      <div class="inline-block bg-emerald-100 text-emerald-800 text-xs font-mono font-bold px-3 py-1 uppercase tracking-wider mb-2">
+        Limited Online Seats · 100% Free
+      </div>
+      <h2 class="text-2xl font-bold text-charcoal dark:text-white mb-2">Register for the Free Online Class</h2>
+      <p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
+        Fill out this quick form to reserve your spot and receive the live session link.
+      </p>
+
+      <!-- SUCCESS CONTAINER -->
+      <div id="en-lead-success" class="hidden p-6 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-600 text-emerald-900 dark:text-emerald-100 mb-6">
+        <h3 class="font-bold text-base mb-2">Registration Confirmed!</h3>
+        <p class="text-sm mb-4">Your details have been saved to our CRM. Click below to verify your WhatsApp so we can send the access link smoothly.</p>
+        <a id="en-btn-wa-confirm" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 w-full px-6 py-3 bg-emerald-600 text-white font-bold text-sm uppercase tracking-wider hover:bg-emerald-700 transition-all">
+          <Icon name="chat" class="text-lg" />
+          Confirm WhatsApp with Daniel
+        </a>
+      </div>
+
+      <!-- FORM -->
+      <form id="en-kelas-form" class="space-y-4" novalidate>
+        <input type="hidden" name="course_slug" value="ai-fundamental-online-free" />
+
+        <div id="en-error-banner" class="hidden p-3 bg-rose-50 text-rose-800 text-xs rounded border border-rose-300"></div>
+
+        <div>
+          <label class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+            Full Name *
+          </label>
+          <input type="text" name="name" required placeholder="John Doe" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm rounded outline-none" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+              WhatsApp Number *
+            </label>
+            <input type="tel" name="whatsapp" required placeholder="+62 8..." class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm rounded outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+              Email Address *
+            </label>
+            <input type="email" name="email" required placeholder="john@example.com" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm rounded outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+              Business / Profession
+            </label>
+            <input type="text" name="profession" placeholder="e.g. Founder, GM, Marketer, Consultant" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm rounded outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+              Session Preference
+            </label>
+            <select name="schedule_pref" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm rounded outline-none">
+              <option value="Live Online Evening">Live Online — Evening Session</option>
+              <option value="Live Online Weekend">Live Online — Weekend Morning</option>
+              <option value="Recording & Module Only">Recording & Slides Only</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+            What business process do you want to accelerate most with AI?
+          </label>
+          <textarea name="learning_goal" rows="3" placeholder="Tell us about the routine work taking up too much of your time..." class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm rounded outline-none"></textarea>
+        </div>
+
+        <button type="submit" id="en-submit-btn" class="w-full py-3.5 bg-primary text-white font-bold text-sm uppercase tracking-wider border-2 border-charcoal shadow-premium hover:bg-emerald-600 transition-all flex items-center justify-center gap-2 cursor-pointer">
+          <Icon name="send" class="text-base" />
+          <span id="en-btn-label">Claim Free Seat Now</span>
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <script is:inline>
+    document.addEventListener("DOMContentLoaded", () => {
+      const form = document.getElementById("en-kelas-form");
+      if (!form) return;
+      const submitBtn = document.getElementById("en-submit-btn");
+      const btnLabel = document.getElementById("en-btn-label");
+      const errorBanner = document.getElementById("en-error-banner");
+      const successCard = document.getElementById("en-lead-success");
+      const btnWaConfirm = document.getElementById("en-btn-wa-confirm");
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        errorBanner.classList.add("hidden");
+        const formData = new FormData(form);
+        const payload = {
+          name: formData.get("name"),
+          whatsapp: formData.get("whatsapp"),
+          email: formData.get("email"),
+          profession: formData.get("profession"),
+          schedule_pref: formData.get("schedule_pref"),
+          learning_goal: formData.get("learning_goal"),
+          course_slug: "ai-fundamental-online-free",
+        };
+
+        if (!payload.name || payload.name.trim().length < 2) {
+          showError("Full name is required.");
+          return;
+        }
+        if (!payload.whatsapp || payload.whatsapp.trim().length < 9) {
+          showError("Valid WhatsApp number is required.");
+          return;
+        }
+        if (!payload.email || !payload.email.includes("@")) {
+          showError("Valid email address is required.");
+          return;
+        }
+
+        submitBtn.disabled = true;
+        btnLabel.textContent = "Submitting...";
+
+        try {
+          const res = await fetch("/api/kelas/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Failed to submit.");
+
+          form.classList.add("hidden");
+          successCard.classList.remove("hidden");
+          if (data.wa_url && btnWaConfirm) btnWaConfirm.href = data.wa_url;
+        } catch (err) {
+          showError(err.message || "An error occurred. Please contact us on WhatsApp.");
+          submitBtn.disabled = false;
+          btnLabel.textContent = "Claim Free Seat Now";
+        }
+      });
+
+      function showError(msg) {
+        errorBanner.textContent = msg;
+        errorBanner.classList.remove("hidden");
+      }
+    });
+  </script>
+</SwissLayout>

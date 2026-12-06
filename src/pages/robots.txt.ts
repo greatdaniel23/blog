@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import content from '../../public/robots.txt?raw';
 
 // Serve robots.txt dynamically to bypass Cloudflare Pages'
 // auto-generated robots.txt with Content-Signal headers (which Lighthouse
@@ -6,37 +7,6 @@ import type { APIRoute } from 'astro';
 export const prerender = false;
 
 export const GET: APIRoute = () => {
-	const content = `User-agent: *
-Disallow: /pembantu/
-Disallow: /api/
-
-# Block AI training crawlers
-User-agent: GPTBot
-Disallow: /
-
-User-agent: Google-Extended
-Disallow: /
-
-User-agent: ClaudeBot
-Disallow: /
-
-User-agent: CCBot
-Disallow: /
-
-User-agent: Amazonbot
-Disallow: /
-
-User-agent: Bytespider
-Disallow: /
-
-User-agent: Applebot-Extended
-Disallow: /
-
-User-agent: meta-externalagent
-Disallow: /
-
-Sitemap: https://alphadigitalagency.id/sitemap.xml
-`;
 
 	return new Response(content, {
 		status: 200,

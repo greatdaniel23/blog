@@ -7,14 +7,16 @@ import Icon from "../../components/Icon.astro";
 // Landing page using SwissLayout for nav & SEO consistency
 
 const SITE_URL = "https://alphadigitalagency.id";
-const PAGE_URL = `${SITE_URL}/services/booking-engine`;
+const isEn = Astro.url.pathname.startsWith('/en/') || (Astro.locals as any).locale === 'en';
+const text = (id: string, en: string) => isEn ? en : id;
+const PAGE_URL = `${SITE_URL}${isEn ? '/en' : ''}/services/booking-engine`;
 
 // Unified @graph page nodes (KG-SEO v3 Phase A + B) — sitewide nodes (Organization/
 // LocalBusiness/ProfessionalService/WebSite) come from SeoGraph itself.
 const mainEntity = {
     "@type": "Service",
     "@id": `${PAGE_URL}/#service`,
-    "name": "Direct Booking Engine untuk Villa di Bali",
+    "name": text("Direct Booking Engine untuk Villa di Bali", "Direct Booking Engine for Bali Villas"),
     "provider": {
         "@id": "https://alphadigitalagency.id/#organization"
     },
@@ -23,11 +25,11 @@ const mainEntity = {
         "name": "Bali",
         "sameAs": "https://www.wikidata.org/wiki/Q3125978"
     },
-    "description": "Direct booking engine standalone khusus villa di Bali — edge-rendered, auto-sync kalender Airbnb, PCI-compliant payment gateway, dan tracking konversi GA4 siap pakai.",
+    "description": text("Direct booking engine standalone khusus villa di Bali — edge-rendered, auto-sync kalender Airbnb, PCI-compliant payment gateway, dan tracking konversi GA4 siap pakai.", "A standalone direct booking engine for Bali villas — edge-rendered, with Airbnb calendar auto-sync, a PCI-compliant payment gateway, and ready-to-use GA4 conversion tracking."),
     "serviceType": "Direct Booking Engine for Villas",
     "hasOfferCatalog": {
         "@type": "OfferCatalog",
-        "name": "Paket Booking Engine Villa",
+        "name": text("Paket Booking Engine Villa", "Villa Booking Engine Packages"),
         "itemListElement": [
             { "@type": "Offer", "name": "Booking Engine Installation & Airbnb Sync", "priceCurrency": "IDR" },
             { "@type": "Offer", "name": "Booking Engine + Conversion Tracking Bundle", "priceCurrency": "IDR" }
@@ -37,8 +39,8 @@ const mainEntity = {
 };
 
 const breadcrumbs = [
-    { "name": "Home", "url": "/" },
-    { "name": "Booking Engine Villa", "url": PAGE_URL }
+    { "name": "Home", "url": isEn ? "/en" : "/" },
+    { "name": text("Booking Engine Villa", "Villa Booking Engine"), "url": PAGE_URL }
 ];
 
 const about = [
@@ -47,8 +49,9 @@ const about = [
 ---
 
 <SwissLayout
-    title="Direct Booking Engine untuk Villa Bali | Alpha Digital"
-    description="Direct booking engine standalone untuk villa di Bali. Bebas komisi OTA, auto-sync kalender Airbnb, payment gateway aman, dan tracking konversi GA4."
+    title={text("Direct Booking Engine untuk Villa Bali | Alpha Digital", "Direct Booking Engine for Bali Villas | Alpha Digital")}
+    description={text("Direct booking engine standalone untuk villa di Bali. Bebas komisi OTA, auto-sync kalender Airbnb, payment gateway aman, dan tracking konversi GA4.", "Standalone direct booking engine for Bali villas. No OTA commission, Airbnb calendar auto-sync, secure payments, and GA4 conversion tracking.")}
+    locale={isEn ? 'en' : 'id'}
     currentPage="services"
     mainEntity={mainEntity}
     breadcrumbs={breadcrumbs}
@@ -75,14 +78,14 @@ const about = [
                     >
                         Direct Booking Engine <span
                             class="text-emerald-500 dark:text-primary"
-                            >Khusus Villa.</span
+                            >{text("Khusus Villa.", "Built for Villas.")}</span
                         >
                     </h1>
 
                     <p
                         class="text-emerald-mid dark:text-gray-300 text-lg sm:text-xl leading-relaxed mb-6 max-w-lg"
                     >
-                        Maksimalkan pendapatan langsung villa Anda tanpa komisi OTA. Dibangun dengan <strong>edge technology</strong> untuk kecepatan maksimal, Core Web Vitals grade A, dan auto-sync kalender <strong>Airbnb</strong>.
+                        {isEn ? <>Maximise your villa's direct revenue without OTA commissions. Built with <strong>edge technology</strong> for maximum speed, grade-A Core Web Vitals, and <strong>Airbnb</strong> calendar auto-sync.</> : <>Maksimalkan pendapatan langsung villa Anda tanpa komisi OTA. Dibangun dengan <strong>edge technology</strong> untuk kecepatan maksimal, Core Web Vitals grade A, dan auto-sync kalender <strong>Airbnb</strong>.</>}
                     </p>
 
                     <!-- Technical Compliance List for Google Reviewer -->
@@ -173,9 +176,9 @@ const about = [
                             rel="noopener noreferrer"
                             class="bg-primary hover:bg-green-400 text-emerald-dark font-bold rounded-lg px-10 py-4 transition-colors shadow-lg shadow-green-500/20 text-center text-lg"
                         >
-                            🏨 Coba Booking Engine Live →
+                            {text("🏨 Coba Booking Engine Live →", "🏨 Try the Live Booking Engine →")}
                         </a>
-                        <p class="text-xs text-gray-400 text-center">Buka interactive demo — cari tanggal, pilih kamar, lihat harga real-time. Bukan screenshot.</p>
+                        <p class="text-xs text-gray-400 text-center">{text("Buka interactive demo — cari tanggal, pilih kamar, lihat harga real-time. Bukan screenshot.", "Open the interactive demo — search dates, choose a room, and view real-time prices. This is a working demo, not a screenshot.")}</p>
                     </div>
 
                     <div class="flex flex-wrap gap-4 mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
@@ -186,7 +189,7 @@ const about = [
                             class="btn-swiss inline-flex items-center gap-2 px-8 py-3.5 bg-primary text-white border-2 border-charcoal shadow-premium font-bold text-sm uppercase tracking-widest"
                         >
                             <Icon name="chat" class="" />
-                            Konsultasi via WhatsApp
+                            {text("Konsultasi via WhatsApp", "Consult via WhatsApp")}
                         </a>
                         <a
                             href="mailto:daniel@alphadigitalagency.id?subject=request%20install"

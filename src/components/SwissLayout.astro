@@ -12,6 +12,7 @@ interface Props {
     robots?: "index, follow" | "noindex, follow" | "noindex, nofollow";
     /** Absolute or root-relative OG/Twitter image. Falls back to the sitewide default. */
     image?: string;
+    imageAlt?: string;
     /** When present, the page is an Article: emits og:type=article + article:* meta. */
     article?: {
         publishedTime?: string;
@@ -39,6 +40,7 @@ const {
     currentPage = "",
     robots = "index, follow",
     image,
+    imageAlt,
     article,
     mainEntity,
     breadcrumbs,
@@ -52,7 +54,7 @@ const {
 } = Astro.props;
 // Per-deploy unique build marker for post-deploy raw-HTTP verification
 // (alpha-deploy-verify skill). Bumped on every KG-SEO v3 deploy.
-const BUILD_MARKER = "ADS-POPUP-REMOVED-2026-09-13";
+const BUILD_MARKER = "ALPHA-CONTACT-REPAIR-20261108";
 
 // GA4 Measurement ID — public by design, safe to hardcode in static HTML.
 // import.meta.env.PUBLIC_GA4_ID feeds this at build time when the env var is set
@@ -171,6 +173,7 @@ const ogType = article ? "article" : "website";
         <meta property="og:site_name" content={SITE_TITLE} />
         <meta property="og:type" content={ogType} />
         <meta property="og:image" content={ogImage} />
+        {imageAlt && <meta property="og:image:alt" content={imageAlt} />}
         {article?.publishedTime && (
             <meta property="article:published_time" content={article.publishedTime} />
         )}
@@ -181,6 +184,7 @@ const ogType = article ? "article" : "website";
         <meta name="twitter:title" content={title} />
         <meta name="twitter:description" content={description} />
         <meta name="twitter:image" content={ogImage} />
+        {imageAlt && <meta name="twitter:image:alt" content={imageAlt} />}
         <!-- Self-hosted Manrope — eliminates Google Fonts round-trip latency -->
         <link
             rel="preload"
@@ -344,6 +348,7 @@ const ogType = article ? "article" : "website";
              LCP candidates that don't resolve until font arrives (~7s on throttled mobile).
              Inline SVGs render at parse time, zero font dependency, same visual. -->
         <div
+            id="mobile-cta-bar"
             class="fixed bottom-0 left-0 right-0 z-50 md:hidden border-t border-slate-200 dark:border-slate-700 bg-background-light dark:bg-background-dark flex"
         >
             <a
@@ -357,7 +362,7 @@ const ogType = article ? "article" : "website";
             </a>
             <div class="w-px bg-slate-200 dark:bg-slate-700 my-2"></div>
             <a
-                href="https://wa.me/6289536870777"
+                href="https://wa.me/62895368707977"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="flex-1 flex flex-col items-center justify-center gap-0.5 py-2.5 bg-primary text-white hover:bg-primary-dark transition-colors min-h-[52px]"

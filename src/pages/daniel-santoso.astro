@@ -18,9 +18,6 @@ const mainEntity = {
   "worksFor": {
     "@id": `${SITE_URL}/#organization`
   },
-  "founderOf": {
-    "@id": `${SITE_URL}/#organization`
-  },
   "knowsAbout": [
     "Google Ads",
     "Google Ads for Hotels",
@@ -37,10 +34,6 @@ const mainEntity = {
     "OTA Reduction Strategy",
     "Hotel Revenue Analytics"
   ],
-  "areaServed": {
-    "@type": "Place",
-    "name": "Bali, Indonesia"
-  },
   "hasOccupation": {
     "@type": "Occupation",
     "name": "Google Ads Specialist",
@@ -55,6 +48,7 @@ const mainEntity = {
 const extraNodes = [
   {
     "@type": "ProfilePage",
+    "mainEntity": { "@id": mainEntity["@id"] },
     "@id": DANIEL_URL,
     "url": DANIEL_URL,
     "name": "Daniel Santoso - Founder of Alpha Digital Agency Indonesia",

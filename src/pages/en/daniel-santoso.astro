@@ -2,9 +2,11 @@
 import SwissLayout from "../../components/SwissLayout.astro";
 
 export const prerender = true;
+const person = { "@type": "Person", "@id": "https://alphadigitalagency.id/daniel-santoso/#person", name: "Daniel Santoso" };
+const profile = { "@type": "ProfilePage", "@id": "https://alphadigitalagency.id/en/daniel-santoso/#profilepage", mainEntity: { "@id": person["@id"] } };
 ---
 
-<SwissLayout title="Daniel Santoso — Founder, Alpha Digital Agency" description="Daniel Santoso — Founder of Alpha Digital Agency Indonesia. 9 years Google Ads experience. Google certified in Digital Marketing & E-Commerce and Google Ads Search." currentPage="about">
+<SwissLayout mainEntity={person} extraNodes={[profile]} title="Daniel Santoso — Founder, Alpha Digital Agency" description="Daniel Santoso — Founder of Alpha Digital Agency Indonesia. 9 years Google Ads experience. Google certified in Digital Marketing & E-Commerce and Google Ads Search." currentPage="about">
 
   <section class="pt-28 md:pt-40 pb-16 px-6 max-w-3xl mx-auto">
     <h1 class="text-4xl md:text-5xl font-black tracking-tight text-emerald-dark dark:text-white mb-4">Daniel<span class="text-primary"> Santoso</span></h1>
@@ -25,7 +27,7 @@ export const prerender = true;
       </ul>
 
       <div class="text-center pt-8">
-        <a href="https://wa.me/6289536870777?text=Hello%20Alpha%20Digital" target="_blank" rel="noopener noreferrer" class="bg-primary hover:bg-green-400 text-emerald-dark font-bold rounded-lg px-8 py-3.5 transition-colors shadow-lg shadow-green-500/20 inline-block">Work with Daniel →</a>
+        <a href="https://wa.me/62895368707977?text=Hello%20Alpha%20Digital" target="_blank" rel="noopener noreferrer" class="bg-primary hover:bg-green-400 text-emerald-dark font-bold rounded-lg px-8 py-3.5 transition-colors shadow-lg shadow-green-500/20 inline-block">Work with Daniel →</a>
       </div>
     </div>
   </section>

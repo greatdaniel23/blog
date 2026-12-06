@@ -96,10 +96,10 @@ const organizationLD: Record<string, unknown> = {
 		addressRegion: "Bali",
 		addressCountry: "ID",
 	},
-	telephone: ["+6289536870777", "+628814802249"],
+	telephone: ["+62895368707977", "+628814802249"],
 	contactPoint: {
 		"@type": "ContactPoint",
-		telephone: "+6289536870777",
+		telephone: "+62895368707977",
 		email: "daniel@alphadigitalagency.id",
 		contactType: "sales",
 		areaServed: "ID",
@@ -108,6 +108,7 @@ const organizationLD: Record<string, unknown> = {
 	areaServed: { "@type": "Place", name: "Bali, Indonesia" },
 	founder: {
 		"@type": "Person",
+		"@id": "https://alphadigitalagency.id/daniel-santoso/#person",
 		name: "Daniel Santoso",
 		url: `${SITE_URL}/daniel-santoso/`,
 	},
@@ -147,7 +148,7 @@ const websiteLD = {
 	},
 };
 
-const breadcrumbLD = breadcrumbs && breadcrumbs.length
+const breadcrumbLD = breadcrumbs && breadcrumbs.length >= 2
 	? {
 			"@context": "https://schema.org",
 			"@type": "BreadcrumbList",

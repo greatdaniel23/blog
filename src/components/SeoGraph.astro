@@ -49,16 +49,16 @@ const {
 // @id-consistency requirement). Every other page's canonical is already no-slash.
 const urlBase = url.replace(/\/+$/, "");
 
-// sameAs only from confirmed social URLs (D-002: LinkedIn verified; Threads not
-// created yet per D-003 — never include it). No wikidata placeholders.
-const sameAsList = (["linkedin"] as const)
-	.map((k) => SITE_SOCIAL[k])
-	.filter((u): u is string => typeof u === "string" && u.length > 0);
+// sameAs from confirmed social URLs and verified Google Business Maps entity
+const sameAsList = [
+	SITE_SOCIAL.linkedin,
+	"https://www.google.com/maps/search/?api=1&query=Alpha+Digital+Agency+Jl.+Pulau+Singkep+gg+starindo+No.A4+Denpasar+Bali",
+].filter((u): u is string => typeof u === "string" && u.length > 0);
 
 // Business contact data — Daniel's confirmed values 2026-08-05 (phone ratified
 // canonical 0895 everywhere on 2026-08-15; schema uses E.164 form):
 // address "Jl. Pulau Singkep gg starindo No.A4, Pedungan, Denpasar Selatan,
-// Kota Denpasar, Bali 80223" · phone +6289536870777 · hours 9:00 am.
+// Kota Denpasar, Bali 80223" · phone +62895368707977 · hours 9:00 am.
 const BUSINESS_ADDRESS = {
 	"@type": "PostalAddress",
 	streetAddress: "Jl. Pulau Singkep gg starindo No.A4",
@@ -67,9 +67,9 @@ const BUSINESS_ADDRESS = {
 	postalCode: "80223",
 	addressCountry: "ID",
 };
-const BUSINESS_PHONE = "+6289536870777";
+const BUSINESS_PHONE = "+62895368707977";
 // Daniel 2026-08-15: TWO contact numbers (both visible site-wide).
-const BUSINESS_PHONES = ["+6289536870777", "+628814802249"];
+const BUSINESS_PHONES = ["+62895368707977", "+628814802249"];
 // Business hours confirmed by Daniel: 09:00–21:00 WITA.
 const BUSINESS_HOURS = {
 	"@type": "OpeningHoursSpecification",
@@ -99,17 +99,28 @@ const organizationLD = {
 	},
 	address: BUSINESS_ADDRESS,
 	telephone: BUSINESS_PHONES,
-	contactPoint: {
-		"@type": "ContactPoint",
-		telephone: BUSINESS_PHONE,
-		email: "daniel@alphadigitalagency.id",
-		contactType: "sales",
-		areaServed: "ID",
-		availableLanguage: ["id", "en"],
-	},
+	contactPoint: [
+		{
+			"@type": "ContactPoint",
+			telephone: BUSINESS_PHONE,
+			email: "daniel@alphadigitalagency.id",
+			contactType: "Hospitality Consultation",
+			areaServed: ["ID", "AU", "SG"],
+			availableLanguage: ["Indonesian", "English"],
+		},
+		{
+			"@type": "ContactPoint",
+			telephone: "+628814802249",
+			email: "daniel@alphadigitalagency.id",
+			contactType: "Technical Support",
+			areaServed: "ID",
+			availableLanguage: ["Indonesian", "English"],
+		},
+	],
 	areaServed: { "@type": "Place", name: "Bali, Indonesia" },
 	founder: {
 		"@type": "Person",
+		"@id": "https://alphadigitalagency.id/daniel-santoso/#person",
 		name: "Daniel Santoso",
 		url: `${SITE_URL}/daniel-santoso`,
 	},
@@ -147,6 +158,7 @@ const localBusinessLD = {
 	openingHoursSpecification: BUSINESS_HOURS,
 	areaServed: { "@type": "Place", name: "Bali, Indonesia" },
 	parentOrganization: { "@id": `${SITE_URL}/#organization` },
+	sameAs: sameAsList,
 };
 
 const professionalServiceLD = {
@@ -156,13 +168,13 @@ const professionalServiceLD = {
 	url: SITE_URL,
 	parentOrganization: { "@id": `${SITE_URL}/#organization` },
 	areaServed: { "@type": "Place", name: "Bali, Indonesia" },
-	serviceType: [
+	makesOffer: [
 		"Google Ads Management",
 		"Hospitality SEO",
 		"Booking Engine Integration",
 		"AI Agent Implementation",
 		"GA4 and Search Console Tracking",
-	],
+	].map(name => ({ "@type": "Offer", itemOffered: { "@type": "Service", name } })),
 	address: BUSINESS_ADDRESS,
 	geo: { "@type": "GeoCoordinates", latitude: -8.6705, longitude: 115.2126 },
 	priceRange: "$$",
@@ -214,13 +226,16 @@ if (mainEntity) {
 	const node = JSON.parse(JSON.stringify(mainEntity)) as Record<string, unknown>;
 	delete node["@context"];
 	node["@id"] = node["@id"] ?? `${urlBase}/#main-entity`;
-	node.isPartOf = { "@id": `${urlBase}/#webpage` };
+	if (["Article", "BlogPosting", "TechArticle", "CollectionPage", "Course"].some(type => [node["@type"]].flat().includes(type))) {
+	  node.isPartOf = { "@id": `${urlBase}/#webpage` };
+	}
 	node.mainEntityOfPage = { "@id": `${urlBase}/#webpage` };
 	mainEntityLD = node;
+	Object.assign(webpageLD, { mainEntity: { "@id": node["@id"] } });
 }
 
 let breadcrumbLD: object | null = null;
-if (breadcrumbs && breadcrumbs.length > 0) {
+if (breadcrumbs && breadcrumbs.length >= 2) {
 	breadcrumbLD = {
 		"@type": "BreadcrumbList",
 		itemListElement: breadcrumbs.map((b, i) => ({
@@ -268,10 +283,10 @@ const extraNodesLD = extraNodes.map((n) => {
 const graph = [
 	organizationLD,
 	localBusinessLD,
-	professionalServiceLD,
+	mainEntityLD && "@id" in mainEntityLD && mainEntityLD["@id"] === professionalServiceLD["@id"] ? null : professionalServiceLD,
 	websiteLD,
 	webpageLD,
-	mainEntityLD,
+	mainEntityLD && "@id" in mainEntityLD && mainEntityLD["@id"] === professionalServiceLD["@id"] ? { ...mainEntityLD, ...professionalServiceLD } : mainEntityLD,
 	breadcrumbLD,
 	faqLD,
 	howtoLD,

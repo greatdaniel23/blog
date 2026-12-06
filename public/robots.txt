@@ -1,5 +1,12 @@
 User-agent: *
+Disallow: /pembantu$
 Disallow: /pembantu/
+Disallow: /pembantu?
+Disallow: /api$
 Disallow: /api/
+Disallow: /api?
+Disallow: /crm$
+Disallow: /crm/
+Disallow: /crm?
 
 Sitemap: https://alphadigitalagency.id/sitemap.xml

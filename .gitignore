@@ -5,6 +5,22 @@ dist/
 .astro/
 *.log
 .DS_Store
+Thumbs.db
+
+# Databases
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite-shm
+*.sqlite-wal
+*.db
+
+# Python & Virtualenv
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
 
 # Secrets - never commit
 *.json
@@ -17,6 +33,13 @@ dist/
 .env
 .env.*
 !.env.example
+.dev.vars
+*.pem
+*.key
 
 # Client secrets
 client_secret*.json
+*service*account*.json
+*secret*.json
+*credential*.json
+

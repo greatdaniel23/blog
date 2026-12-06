@@ -1,0 +1,565 @@
+---
+import SwissLayout from "../../components/SwissLayout.astro";
+import Icon from "../../components/Icon.astro";
+import { waLink } from "../../lib/linkbio";
+
+export const prerender = false;
+
+// Unique build tag for deployment verification
+const BUILD_TAG = "kelas-ai-fundamental-online-free-v2-2026-10-01";
+
+const defaultWA = waLink("Halo Mas Daniel, saya mau tanya soal Kelas AI Fundamental Online (Gratis) di Alpha Digital.");
+
+const breadcrumbs = [
+  { name: "Home", url: "/" },
+  { name: "Kelas Digital Marketing", url: "/kelas" },
+  { name: "AI Fundamental Online", url: "https://alphadigitalagency.id/kelas/ai-fundamental" },
+];
+
+const mainEntity = {
+  "@type": "Course",
+  name: "Kelas AI Fundamental: Percepat Proses Bisnis dengan AI (Online & Gratis)",
+  description: "Kelas online 100% gratis dari Daniel Santoso (Alpha Digital). Belajar cara menggunakan AI untuk mempercepat proses bisnis berdasarkan 2 tahun eksperimen riil.",
+  provider: {
+    "@type": "Organization",
+    name: "Alpha Digital Agency",
+    url: "https://alphadigitalagency.id",
+    sameAs: "https://alphadigitalagency.id",
+  },
+  courseMode: "Online",
+  educationalLevel: "Beginner to Intermediate",
+  isAccessibleForFree: true,
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "IDR",
+    category: "Free",
+  },
+};
+
+const caseStudies = [
+  {
+    icon: "analytics",
+    title: "Excel to Output Deskriptif",
+    desc: "Tools otomatisasi yang mengubah ribuan baris data mentah spreadsheet menjadi rangkuman analisis deskriptif siap baca untuk eksekutif.",
+  },
+  {
+    icon: "sports_esports",
+    title: "Game Matematika 5 Kurikulum SD",
+    desc: "Aplikasi edukasi game matematika interaktif untuk anak kelas 1 SD yang disesuaikan dengan 5 kurikulum pendidikan berbeda.",
+  },
+  {
+    icon: "translate",
+    title: "Aplikasi Belajar Mandarin SD",
+    desc: "Aplikasi latihan bahasa Mandarin tematik khusus anak kelas 2 SD untuk melatih kosakata, pinyin, dan karakter hanzi.",
+  },
+  {
+    icon: "smart_toy",
+    title: "Multiple Agentic: 15+ Staf Virtual",
+    desc: "Membangun sistem multi-agent otonom lebih dari 15 pegawai virtual yang mengelola riset, copywriting, audit data, hingga security monitoring.",
+  },
+  {
+    icon: "language",
+    title: "Website Berfundamental SEO Kuat",
+    desc: "Arsitektur website modern berkecepatan tinggi dengan struktur JSON-LD Schema teruji yang mendominasi pencarian Google.",
+  },
+  {
+    icon: "inventory",
+    title: "Sistem Otomasi Bisnis TikTok Live",
+    desc: "Tools pembantu pencatatan transaksi masuk, database pelanggan, manajemen resi pengiriman, hingga pemantauan stok barang real-time.",
+  },
+  {
+    icon: "hotel",
+    title: "Booking Engine Direct Booking Hotel",
+    desc: "Sistem pemesanan kamar langsung tanpa komisi OTA untuk properti villa dan boutique hotel di Bali.",
+  },
+  {
+    icon: "support_agent",
+    title: "AI Agent & Chatbot Bisnis",
+    desc: "Asisten AI cerdas yang terlatih dengan katalog dan SOP bisnis untuk melayani customer 24/7 dan mengunci penjualan.",
+  },
+];
+
+const faqList = [
+  {
+    q: "Apakah kelas ini benar-benar 100% GRATIS?",
+    a: "Ya, 100% GRATIS tanpa biaya tersembunyi. Daniel membuka kelas ini sebagai dedikasi untuk membagikan pengalaman nyata selama 2 tahun bereksperimen dengan berbagai tools AI kepada para pemilik bisnis dan profesional.",
+  },
+  {
+    q: "Di mana dan bagaimana kelas diadakan?",
+    a: "Kelas diadakan secara ONLINE (via Live Meeting / Zoom / Google Meet). Anda bisa mengikutinya dari rumah, kantor, atau mana saja di seluruh Indonesia maupun luar negeri.",
+  },
+  {
+    q: "Apakah peserta harus bisa coding atau paham IT?",
+    a: "Sama sekali tidak. Materi difokuskan pada cara berpikir, logika instruksi (prompting), dan alur kerja praktis agar AI dapat langsung mempercepat operasional bisnis Anda sehari-hari.",
+  },
+  {
+    q: "Apa yang perlu dipersiapkan untuk mengikuti kelas?",
+    a: "Cukup laptop/komputer dengan koneksi internet yang stabil serta akun tools AI dasar (seperti ChatGPT, Claude, atau Gemini). Link akses kelas akan dikirimkan langsung ke nomor WhatsApp dan email Anda.",
+  },
+];
+---
+
+<SwissLayout
+  title="Kelas AI Fundamental Online (GRATIS) — Percepat Proses Bisnis dengan AI | Alpha Digital"
+  description="Kelas AI online 100% gratis bersama Daniel Santoso. Berdasarkan 2 tahun eksplorasi nyata membuat 15+ staf virtual, sistem TikTok Live, tools Excel, hingga AI Agent bisnis."
+  currentPage="kelas"
+  mainEntity={mainEntity}
+  breadcrumbs={breadcrumbs}
+>
+  <Fragment slot="head">
+    <!-- build:{BUILD_TAG} -->
+    <script type="application/ld+json" set:html={JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": faqList.map((item) => ({
+        "@type": "Question",
+        "name": item.q,
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": item.a
+        }
+      }))
+    })} />
+  </Fragment>
+
+  <div class="pb-20" data-build={BUILD_TAG}>
+    <!-- HERO SECTION -->
+    <section class="max-w-4xl mx-auto px-6 md:px-12 pt-10 md:pt-16 mb-14 text-center">
+      <nav class="flex justify-center mb-6" aria-label="Breadcrumb">
+        <a href="/kelas" class="inline-flex items-center gap-1 text-xs font-mono uppercase tracking-widest text-primary hover:underline">
+          <Icon name="arrow_back" class="text-[16px]" />
+          Kembali ke Semua Kelas
+        </a>
+      </nav>
+
+      <!-- Pill Badge: Online & 100% GRATIS -->
+      <div class="inline-flex items-center gap-2 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border-2 border-emerald-600 px-4 py-1.5 text-xs font-mono font-bold tracking-widest uppercase mb-6 shadow-sm">
+        <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+        KELAS ONLINE · 100% GRATIS
+      </div>
+
+      <h1 class="font-display font-extrabold text-charcoal dark:text-white leading-tight tracking-tightest text-3xl sm:text-4xl md:text-5xl max-w-3xl mx-auto">
+        Percepat Proses Bisnis Anda dengan AI Nyata<span class="text-primary">.</span>
+      </h1>
+
+      <p class="mt-5 text-base md:text-lg text-slate-600 dark:text-slate-300 font-medium leading-relaxed max-w-2xl mx-auto">
+        Tahun 2022 saya memulai dengan kelas digital marketing. Menjelang akhir 2026, peta digital marketing berubah total. Saatnya saya bagikan 2 tahun pengalaman nyata menggunakan AI untuk melipatgandakan kecepatan bisnis.
+      </p>
+
+      <!-- Trust Badges -->
+      <div class="mt-8 flex flex-wrap justify-center items-center gap-3 text-xs md:text-sm text-slate-600 dark:text-slate-300 font-mono">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700">
+          <Icon name="videocam" class="text-primary text-base" /> Sesi Live Online
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 rounded border border-emerald-300">
+          <Icon name="money_off" class="text-emerald-600 text-base" /> 100% Gratis / Free
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700">
+          <Icon name="psychology" class="text-primary text-base" /> Pengalaman 2 Tahun Nyata
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700">
+          <Icon name="person" class="text-primary text-base" /> Oleh Daniel Santoso
+        </span>
+      </div>
+
+      <div class="mt-8 flex flex-col sm:flex-row justify-center gap-4">
+        <a href="#daftar" class="btn-swiss inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-primary text-white border-2 border-charcoal shadow-premium font-bold text-sm uppercase tracking-wider hover:bg-emerald-600 transition-all">
+          <Icon name="how_to_reg" class="text-lg" />
+          Daftar Kelas Gratis Sekarang
+        </a>
+        <a href={defaultWA} target="_blank" rel="noopener noreferrer" class="btn-swiss inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-white dark:bg-slate-900 text-charcoal dark:text-white border-2 border-charcoal dark:border-slate-700 shadow-premium font-bold text-sm uppercase tracking-wider hover:bg-slate-50 transition-all">
+          <Icon name="chat" class="text-primary text-lg" />
+          Tanya Daniel via WhatsApp
+        </a>
+      </div>
+    </section>
+
+    <!-- SECTION: PESAN PRIBADI DARI DANIEL (STORYTELLING) -->
+    <section class="max-w-3xl mx-auto px-6 md:px-12 mb-16">
+      <div class="bg-white dark:bg-slate-900 border-2 border-charcoal dark:border-white shadow-premium p-6 sm:p-8 relative">
+        <div class="flex items-center gap-3 mb-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+          <div class="w-12 h-12 rounded-full bg-primary/20 text-primary font-bold flex items-center justify-center text-lg font-mono">
+            DS
+          </div>
+          <div>
+            <div class="font-display font-bold text-base text-charcoal dark:text-white">Catatan Pribadi dari Daniel Santoso</div>
+            <div class="text-xs text-slate-500 font-mono">Founder Alpha Digital Agency · 9 Tahun di Digital Marketing & Google Ads</div>
+          </div>
+        </div>
+
+        <div class="prose prose-slate dark:prose-invert max-w-none text-sm md:text-base leading-relaxed space-y-4 text-slate-700 dark:text-slate-300">
+          <p>
+            <em>"Selamat pagi semua, tidak terasa sebentar lagi 2026 akan pergi. Dan bagaimana Digital Marketing hari ini?"</em>
+          </p>
+          <p>
+            Tahun 2022, saya memulai perjalanan edukasi ini dengan membuka <strong>kelas digital marketing</strong>. Saat itu fokus kita adalah optimasi iklan, SEO, dan kanal distribusi konvensional.
+          </p>
+          <p>
+            Namun dunia telah berubah sangat cepat. Tahun ini, saya memutuskan untuk membuka <strong>Kelas AI Fundamental</strong>. 
+          </p>
+          <p class="font-bold text-charcoal dark:text-white bg-slate-50 dark:bg-slate-800 p-3 border-l-4 border-primary">
+            Harapan terbesar dari kelas ini adalah teman-teman mampu menggunakan AI bukan sekadar untuk bermain-main, melainkan untuk mempercepat proses bisnis secara nyata.
+          </p>
+          <p>
+            Dalam 2 tahun terakhir, saya tidak hanya membaca teori AI. Saya menguji, membangun, dan menerapkannya langsung ke bisnis agensi, hotel, e-commerce, hingga pendidikan anak. Dan pengalaman ini... <strong>sudah waktunya saya bagikan kepada Anda</strong>.
+          </p>
+          <p class="text-primary font-bold">
+            Karena itu, kelas ini saya buka secara ONLINE dan 100% GRATIS.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: 2 TAHUN EKSPLORASI NYATA (PORTFOLIO PROYEK DANIEL) -->
+    <section class="max-w-4xl mx-auto px-6 md:px-12 mb-16">
+      <div class="text-center mb-10">
+        <span class="text-xs font-mono font-bold tracking-widest uppercase text-primary">Rekam Jejak & Eksplorasi Nyata</span>
+        <h2 class="font-display font-bold text-2xl md:text-3xl text-charcoal dark:text-white mt-1">
+          Bukan Teori: Hasil 2 Tahun Eksperimen Praktis dengan AI
+        </h2>
+        <p class="text-slate-600 dark:text-slate-400 text-sm mt-2 max-w-2xl mx-auto">
+          Materi di kelas ini dirangkum langsung dari implementasi proyek-proyek riil yang telah saya bangun selama 2 tahun terakhir:
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {caseStudies.map((item, idx) => (
+          <div class="bg-white dark:bg-slate-900 border-2 border-charcoal dark:border-white shadow-sm hover:shadow-premium transition-all p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center gap-3 mb-2.5">
+                <span class="w-8 h-8 rounded bg-primary/10 text-primary flex items-center justify-center font-mono font-bold text-xs">
+                  0{idx + 1}
+                </span>
+                <h3 class="font-display font-bold text-base text-charcoal dark:text-white">
+                  {item.title}
+                </h3>
+              </div>
+              <p class="text-slate-600 dark:text-slate-400 text-xs sm:text-sm leading-relaxed">
+                {item.desc}
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+              <Icon name="check" class="text-xs" /> Teruji & Beroperasi Nyata
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- SECTION: APA YANG ANDA DAPATKAN DI KELAS ONLINE INI -->
+    <section class="max-w-4xl mx-auto px-6 md:px-12 mb-16">
+      <div class="bg-slate-50 dark:bg-slate-800/60 border-2 border-charcoal dark:border-white p-8">
+        <div class="text-center mb-8">
+          <span class="text-xs font-mono font-bold tracking-widest uppercase text-primary">Fasilitas & Manfaat</span>
+          <h2 class="font-display font-bold text-xl md:text-2xl text-charcoal dark:text-white mt-1">
+            Apa Saja yang Akan Anda Pelajari di Kelas Online Ini?
+          </h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
+          <div class="space-y-2">
+            <div class="text-primary font-mono font-bold text-xs uppercase flex items-center gap-1">
+              <Icon name="psychology" class="text-lg" /> Modul 1
+            </div>
+            <h4 class="font-bold text-charcoal dark:text-white text-base">Cara Berpikir & Mental Model AI</h4>
+            <p class="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">
+              Memahami logika LLM, membedah halusinasi, dan cara merumuskan masalah bisnis agar AI memberikan solusi akurat tanpa jawaban generik.
+            </p>
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-primary font-mono font-bold text-xs uppercase flex items-center gap-1">
+              <Icon name="terminal" class="text-lg" /> Modul 2
+            </div>
+            <h4 class="font-bold text-charcoal dark:text-white text-base">Industrial Prompt Engineering</h4>
+            <p class="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">
+              Framework perintah standar agensi (Role-Context-Task-Constraint) yang dipakai untuk analisis data, copywriting, dan riset pasar cepat.
+            </p>
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-primary font-mono font-bold text-xs uppercase flex items-center gap-1">
+              <Icon name="speed" class="text-lg" /> Modul 3
+            </div>
+            <h4 class="font-bold text-charcoal dark:text-white text-base">Mempercepat Alur Operasional Bisnis</h4>
+            <p class="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">
+              Studi kasus memangkas pekerjaan rutin: analisa data penjualan, draft laporan, pencatatan otomatis, hingga konsep staf virtual mandiri.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: FORMULIR PENDAFTARAN ONLINE (LEAD CAPTURE) -->
+    <section id="daftar" class="max-w-2xl mx-auto px-6 md:px-12 mb-16 scroll-mt-10">
+      <div class="bg-white dark:bg-slate-900 border-2 border-charcoal dark:border-white shadow-premium p-6 sm:p-10">
+        <div class="text-center mb-8">
+          <div class="inline-block bg-emerald-100 text-emerald-800 text-xs font-mono font-bold px-3 py-1 uppercase tracking-wider mb-2">
+            Pendaftaran Kelas Online · Kuota Terbatas
+          </div>
+          <h2 class="font-display font-bold text-2xl sm:text-3xl text-charcoal dark:text-white">
+            Daftar Kelas AI Fundamental (100% Gratis)
+          </h2>
+          <p class="text-slate-600 dark:text-slate-400 text-sm mt-2">
+            Isi formulir berikut untuk mengamankan link undangan sesi online & modul materi eksklusif.
+          </p>
+        </div>
+
+        <!-- SUCCESS ALERT CONTAINER -->
+        <div id="lead-success-card" class="hidden p-6 bg-emerald-50 dark:bg-emerald-950/60 border-2 border-emerald-600 text-emerald-900 dark:text-emerald-100 mb-6">
+          <div class="flex items-center gap-3 mb-3">
+            <Icon name="check_circle" class="text-emerald-600 text-3xl shrink-0" />
+            <h3 class="font-display font-bold text-lg">Pendaftaran Anda Berhasil!</h3>
+          </div>
+          <p class="text-sm leading-relaxed mb-4">
+            Terima kasih telah mendaftar. Data Anda sudah tercatat di sistem CRM Alpha Digital. Klik tombol di bawah untuk langsung mengonfirmasi nomor WhatsApp Anda ke Daniel agar link sesi online dapat dikirimkan dengan lancar.
+          </p>
+          <a id="btn-wa-confirm" href="#" target="_blank" rel="noopener noreferrer" class="btn-swiss inline-flex items-center justify-center gap-2 w-full px-6 py-3.5 bg-emerald-600 text-white font-bold text-sm uppercase tracking-wider border-2 border-charcoal hover:bg-emerald-700 transition-all">
+            <Icon name="chat" class="text-xl" />
+            Konfirmasi ke WhatsApp Daniel
+          </a>
+        </div>
+
+        <!-- REGISTRATION FORM -->
+        <form id="form-kelas-leads" class="space-y-5" novalidate>
+          <input type="hidden" name="course_slug" value="ai-fundamental-online-free" />
+
+          <!-- ERROR BANNER -->
+          <div id="lead-error-banner" class="hidden p-4 bg-rose-50 dark:bg-rose-950/60 border border-rose-500 text-rose-800 dark:text-rose-200 text-xs rounded"></div>
+
+          <div>
+            <label for="lead-name" class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+              Nama Lengkap <span class="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              id="lead-name"
+              name="name"
+              required
+              placeholder="Contoh: Budi Santoso"
+              class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 text-charcoal dark:text-white text-sm focus:border-primary focus:bg-white dark:focus:bg-slate-900 outline-none transition-all"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="lead-whatsapp" class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Nomor WhatsApp <span class="text-rose-500">*</span>
+              </label>
+              <input
+                type="tel"
+                id="lead-whatsapp"
+                name="whatsapp"
+                required
+                placeholder="081234567890"
+                class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 text-charcoal dark:text-white text-sm focus:border-primary focus:bg-white dark:focus:bg-slate-900 outline-none transition-all"
+              />
+              <span class="text-[11px] text-slate-500 mt-1 block">Untuk menerima link sesi online & pengingat jadwal.</span>
+            </div>
+
+            <div>
+              <label for="lead-email" class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Alamat Email <span class="text-rose-500">*</span>
+              </label>
+              <input
+                type="email"
+                id="lead-email"
+                name="email"
+                required
+                placeholder="nama@domain.com"
+                class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 text-charcoal dark:text-white text-sm focus:border-primary focus:bg-white dark:focus:bg-slate-900 outline-none transition-all"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="lead-profession" class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Profesi / Jenis Usaha
+              </label>
+              <input
+                type="text"
+                id="lead-profession"
+                name="profession"
+                placeholder="Contoh: Owner Bisnis, Marketer, Freelancer"
+                class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 text-charcoal dark:text-white text-sm focus:border-primary focus:bg-white dark:focus:bg-slate-900 outline-none transition-all"
+              />
+            </div>
+
+            <div>
+              <label for="lead-schedule" class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Format & Sesi
+              </label>
+              <select
+                id="lead-schedule"
+                name="schedule_pref"
+                class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 text-charcoal dark:text-white text-sm focus:border-primary focus:bg-white dark:focus:bg-slate-900 outline-none transition-all"
+              >
+                <option value="Live Online Sesi Malam">Live Online — Sesi Malam (19.30 WITA / 18.30 WIB)</option>
+                <option value="Live Online Sesi Weekend">Live Online — Sesi Weekend (Sabtu Pagi)</option>
+                <option value="Akses Rekaman Saja">Akses Rekaman Video & Modul Saja</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="lead-goal" class="block text-xs font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+              Bagian Bisnis Apa yang Paling Ingin Anda Percepat Menggunakan AI?
+            </label>
+            <textarea
+              id="lead-goal"
+              name="learning_goal"
+              rows="3"
+              placeholder="Ceritakan proses kerja yang saat ini paling memakan waktu (contoh: bikin laporan harian, balas chat konsumen, analisa data penjualan, atau bikin konten)..."
+              class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700 text-charcoal dark:text-white text-sm focus:border-primary focus:bg-white dark:focus:bg-slate-900 outline-none transition-all"
+            ></textarea>
+          </div>
+
+          <button
+            type="submit"
+            id="lead-submit-btn"
+            class="btn-swiss w-full py-4 bg-primary text-white border-2 border-charcoal shadow-premium font-bold text-sm uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-emerald-600 transition-all cursor-pointer"
+          >
+            <Icon name="send" class="text-lg" />
+            <span id="lead-btn-label">Amankan Tempat Kelas Online (GRATIS)</span>
+          </button>
+
+          <p class="text-center text-[11px] text-slate-500 font-mono">
+            100% Gratis · Tanpa dipungut biaya · Data Anda aman dan tidak pernah dispam.
+          </p>
+        </form>
+      </div>
+    </section>
+
+    <!-- SECTION: FAQ -->
+    <section class="max-w-4xl mx-auto px-6 md:px-12 mb-16">
+      <div class="text-center mb-8">
+        <h2 class="font-display font-bold text-2xl md:text-3xl text-charcoal dark:text-white">
+          Pertanyaan yang Sering Diajukan (FAQ)
+        </h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {faqList.map((item) => (
+          <div class="bg-white dark:bg-slate-900 border-2 border-charcoal dark:border-white p-6">
+            <h3 class="font-bold text-charcoal dark:text-white text-base mb-2 flex items-start gap-2">
+              <span class="text-primary font-mono">Q:</span> {item.q}
+            </h3>
+            <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+              {item.a}
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- SECTION: FINAL CTA -->
+    <section class="max-w-4xl mx-auto px-6 md:px-12 text-center">
+      <div class="bg-white dark:bg-slate-900 border-2 border-charcoal dark:border-white shadow-premium p-8 md:p-12">
+        <div class="inline-block bg-primary/10 text-primary text-xs font-mono font-bold px-3 py-1 uppercase tracking-wider mb-3">
+          Tahun 2026 Segera Berakhir
+        </div>
+        <h2 class="font-display font-bold text-2xl md:text-3xl text-charcoal dark:text-white mb-3">
+          Jangan Biarkan Bisnis Anda Tertinggal di Era AI.
+        </h2>
+        <p class="text-slate-600 dark:text-slate-400 text-sm md:text-base max-w-xl mx-auto mb-6 leading-relaxed">
+          Ambil langkah hari ini. Bergabunglah di sesi online gratis ini dan pelajari cara mengubah AI menjadi mesin percepatan bisnis Anda.
+        </p>
+        <div class="flex flex-col sm:flex-row justify-center gap-4">
+          <a href="#daftar" class="btn-swiss inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-primary text-white border-2 border-charcoal shadow-premium font-bold text-sm uppercase tracking-wider">
+            <Icon name="how_to_reg" class="text-lg" />
+            Daftar Sekarang (100% Gratis)
+          </a>
+          <a href={defaultWA} target="_blank" rel="noopener noreferrer" class="btn-swiss inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-white dark:bg-slate-900 text-charcoal dark:text-white border-2 border-charcoal dark:border-slate-700 shadow-premium font-bold text-sm uppercase tracking-wider">
+            <Icon name="chat" class="text-primary text-lg" />
+            Tanya via WhatsApp
+          </a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- SCRIPT FORM HANDLER -->
+  <script is:inline>
+    document.addEventListener("DOMContentLoaded", () => {
+      const form = document.getElementById("form-kelas-leads");
+      if (!form) return;
+
+      const submitBtn = document.getElementById("lead-submit-btn");
+      const btnLabel = document.getElementById("lead-btn-label");
+      const errorBanner = document.getElementById("lead-error-banner");
+      const successCard = document.getElementById("lead-success-card");
+      const btnWaConfirm = document.getElementById("btn-wa-confirm");
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        errorBanner.classList.add("hidden");
+        errorBanner.textContent = "";
+
+        const formData = new FormData(form);
+        const payload = {
+          name: formData.get("name"),
+          whatsapp: formData.get("whatsapp"),
+          email: formData.get("email"),
+          profession: formData.get("profession"),
+          schedule_pref: formData.get("schedule_pref"),
+          learning_goal: formData.get("learning_goal"),
+          course_slug: formData.get("course_slug") || "ai-fundamental-online-free",
+        };
+
+        if (!payload.name || payload.name.trim().length < 2) {
+          showError("Nama lengkap wajib diisi minimal 2 karakter.");
+          return;
+        }
+
+        if (!payload.whatsapp || payload.whatsapp.trim().length < 9) {
+          showError("Nomor WhatsApp wajib diisi dengan format nomor yang benar.");
+          return;
+        }
+
+        if (!payload.email || !payload.email.includes("@")) {
+          showError("Format email tidak valid.");
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.style.opacity = "0.7";
+        btnLabel.textContent = "Mendaftarkan...";
+
+        try {
+          const res = await fetch("/api/kelas/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          const data = await res.json();
+
+          if (!res.ok) {
+            throw new Error(data.error || "Gagal mengirim data. Silakan coba kembali.");
+          }
+
+          // Show success state
+          form.classList.add("hidden");
+          successCard.classList.remove("hidden");
+          if (data.wa_url && btnWaConfirm) {
+            btnWaConfirm.href = data.wa_url;
+          }
+          successCard.scrollIntoView({ behavior: "smooth", block: "center" });
+        } catch (err) {
+          showError(err.message || "Terjadi kesalahan jaringan. Silakan hubungi kami via WhatsApp.");
+          submitBtn.disabled = false;
+          submitBtn.style.opacity = "1";
+          btnLabel.textContent = "Amankan Tempat Kelas Online (GRATIS)";
+        }
+      });
+
+      function showError(msg) {
+        errorBanner.textContent = msg;
+        errorBanner.classList.remove("hidden");
+        errorBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    });
+  </script>
+</SwissLayout>

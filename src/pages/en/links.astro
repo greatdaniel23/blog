@@ -4,7 +4,7 @@ import SwissLayout from "../../components/SwissLayout.astro";
 export const prerender = true;
 ---
 
-<SwissLayout title="Links — Alpha Digital Agency" description="Important links and resources from Alpha Digital Agency Indonesia." currentPage="">
+<SwissLayout robots="noindex, follow" title="Links — Alpha Digital Agency" description="Important links and resources from Alpha Digital Agency Indonesia." currentPage="">
 
   <section class="pt-28 md:pt-40 pb-16 px-6 max-w-2xl mx-auto">
     <h1 class="text-4xl md:text-5xl font-black tracking-tight text-emerald-dark dark:text-white mb-8 text-center"><span class="text-primary">Links</span></h1>
@@ -16,7 +16,7 @@ export const prerender = true;
         { label: 'Client Dashboard', href: 'https://office.alphadigitalagency.id', desc: 'Client portal' },
         { label: 'Instagram', href: 'https://instagram.com/alphadigital.id', desc: 'Follow us' },
         { label: 'LinkedIn', href: 'https://linkedin.com/company/alpha-digital-agency', desc: 'Connect' },
-        { label: 'WhatsApp', href: 'https://wa.me/6289536870777', desc: 'Chat with us' },
+        { label: 'WhatsApp', href: 'https://wa.me/62895368707977', desc: 'Chat with us' },
       ].map(l => (
         <a href={l.href} target="_blank" rel="noopener noreferrer" class="block border border-gray-200 dark:border-gray-800 rounded-lg p-5 hover:border-primary/30 transition-colors">
           <strong class="text-emerald-dark dark:text-white">{l.label}</strong>

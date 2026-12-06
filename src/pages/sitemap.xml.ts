@@ -14,6 +14,21 @@ interface StaticRouteConfig {
 }
 
 const STATIC_ROUTES: StaticRouteConfig[] = [
+  { path: '/marketing-lab', changefreq: 'monthly', priority: '0.6', lang: 'id' },
+  { path: "/consultation", changefreq: "weekly", priority: "0.6", lang: "id" },
+  { path: "/demo/ai-agent", changefreq: "weekly", priority: "0.6", altPath: "/en/demo/ai-agent", lang: "id" },
+  { path: "/demo/speed", changefreq: "weekly", priority: "0.6", altPath: "/en/demo/speed", lang: "id" },
+  { path: "/en/demo/ai-agent", changefreq: "weekly", priority: "0.6", altPath: "/demo/ai-agent", lang: "en" },
+  { path: "/en/demo/speed", changefreq: "weekly", priority: "0.6", altPath: "/demo/speed", lang: "en" },
+  { path: "/en/kelas/ai-fundamental", changefreq: "weekly", priority: "0.6", altPath: "/kelas/ai-fundamental", lang: "en" },
+  { path: "/en/services/ai-agent", changefreq: "weekly", priority: "0.6", altPath: "/services/ai-agent", lang: "en" },
+  { path: "/kelas/ai-fundamental", changefreq: "weekly", priority: "0.6", altPath: "/en/kelas/ai-fundamental", lang: "id" },
+  { path: "/en/blog", changefreq: "weekly", priority: "0.6", altPath: "/blog", lang: "en" },
+  { path: "/en/blog/pillar/digital-marketing-bali", changefreq: "weekly", priority: "0.6", altPath: "/blog/pillar/digital-marketing-bali", lang: "en" },
+  { path: "/en/blog/pillar/google-ads", changefreq: "weekly", priority: "0.6", altPath: "/blog/pillar/google-ads", lang: "en" },
+  { path: "/en/blog/pillar/digital-marketing-for-hotel", changefreq: "weekly", priority: "0.6", altPath: "/blog/pillar/digital-marketing-for-hotel", lang: "en" },
+  { path: "/en/blog/pillar/booking-engine", changefreq: "weekly", priority: "0.6", altPath: "/blog/pillar/booking-engine", lang: "en" },
+  { path: "/en/blog/pillar/ai-agent", changefreq: "weekly", priority: "0.6", altPath: "/blog/pillar/ai-agent", lang: "en" },
   // Core Pages (Indonesian)
   { path: '/', changefreq: 'weekly', priority: '1.0', altPath: '/en', lang: 'id' },
   { path: '/about', changefreq: 'monthly', priority: '0.7', altPath: '/en/about', lang: 'id' },
@@ -22,15 +37,15 @@ const STATIC_ROUTES: StaticRouteConfig[] = [
   { path: '/services/foundation', changefreq: 'monthly', priority: '0.8', altPath: '/en/services/foundation', lang: 'id' },
   { path: '/services/growth', changefreq: 'monthly', priority: '0.8', altPath: '/en/services/growth', lang: 'id' },
   { path: '/services/authority', changefreq: 'monthly', priority: '0.8', altPath: '/en/services/authority', lang: 'id' },
-  { path: '/services/booking-engine', changefreq: 'monthly', priority: '0.8', altPath: '/en/services/booking-integration', lang: 'id' },
+  { path: '/services/booking-engine', changefreq: 'monthly', priority: '0.8', altPath: '/en/services/booking-engine', lang: 'id' },
   { path: '/services/booking-integration', changefreq: 'monthly', priority: '0.8', altPath: '/en/services/booking-integration', lang: 'id' },
-  { path: '/services/ai-agent', changefreq: 'monthly', priority: '0.8', altPath: '/en/services/authority', lang: 'id' },
+  { path: '/services/ai-agent', changefreq: 'monthly', priority: '0.8', altPath: "/en/services/ai-agent", lang: 'id' },
   { path: '/services/google-ads', changefreq: 'monthly', priority: '0.7', altPath: '/en/services/growth', lang: 'id' },
   { path: '/services/seo-data', changefreq: 'monthly', priority: '0.8', altPath: '/en/services/seo-data', lang: 'id' },
   { path: '/seo', changefreq: 'weekly', priority: '0.8', altPath: '/en/seo', lang: 'id' },
   { path: '/ekosistem', changefreq: 'monthly', priority: '0.7', altPath: '/en/ekosistem', lang: 'id' },
   { path: '/gallery', changefreq: 'monthly', priority: '0.6', lang: 'id' },
-  { path: '/blog', changefreq: 'daily', priority: '0.7', altPath: '/blog', lang: 'id' },
+  { path: '/blog', changefreq: 'daily', priority: '0.7', altPath: "/en/blog", lang: 'id' },
   { path: '/privacy-policy', changefreq: 'yearly', priority: '0.3', altPath: '/en/privacy-policy', lang: 'id' },
   // 5 Commercial Money Landing Pages (Indonesian)
   { path: '/marketing-agency-bali', changefreq: 'weekly', priority: '0.9', altPath: '/en/marketing-agency-bali', lang: 'id' },
@@ -49,6 +64,7 @@ const STATIC_ROUTES: StaticRouteConfig[] = [
   { path: '/en/services/growth', changefreq: 'monthly', priority: '0.8', altPath: '/services/growth', lang: 'en' },
   { path: '/en/services/authority', changefreq: 'monthly', priority: '0.8', altPath: '/services/authority', lang: 'en' },
   { path: '/en/services/booking-integration', changefreq: 'monthly', priority: '0.8', altPath: '/services/booking-integration', lang: 'en' },
+  { path: '/en/services/booking-engine', changefreq: 'monthly', priority: '0.8', altPath: '/services/booking-engine', lang: 'en' },
   { path: '/en/services/seo-data', changefreq: 'monthly', priority: '0.8', altPath: '/services/seo-data', lang: 'en' },
   { path: '/en/privacy-policy', changefreq: 'yearly', priority: '0.3', altPath: '/privacy-policy', lang: 'en' },
   // 5 Commercial Money Landing Pages (English)
@@ -59,7 +75,6 @@ const STATIC_ROUTES: StaticRouteConfig[] = [
   { path: '/en/google-ads-bali', changefreq: 'weekly', priority: '0.9', altPath: '/google-ads-bali', lang: 'en' },
 
   // Classes / Training (Indonesian)
-  { path: '/marketing-lab', changefreq: 'monthly', priority: '0.6', lang: 'id' },
   { path: '/kelas', changefreq: 'monthly', priority: '0.5', altPath: '/en/kelas', lang: 'id' },
   { path: '/kelas/digital-marketing-fundamental', changefreq: 'monthly', priority: '0.4', altPath: '/en/kelas/digital-marketing-fundamental', lang: 'id' },
   { path: '/kelas/google-ads', changefreq: 'monthly', priority: '0.4', altPath: '/en/kelas/google-ads', lang: 'id' },
@@ -78,11 +93,11 @@ const STATIC_ROUTES: StaticRouteConfig[] = [
   { path: '/en/kelas/ai-untuk-orang-tua', changefreq: 'monthly', priority: '0.3', altPath: '/kelas/ai-untuk-orang-tua', lang: 'en' },
 
   // Evergreen Pillar Hubs
-  { path: '/blog/pillar/digital-marketing-bali', changefreq: 'weekly', priority: '0.7', lang: 'id' },
-  { path: '/blog/pillar/google-ads', changefreq: 'weekly', priority: '0.7', lang: 'id' },
-  { path: '/blog/pillar/digital-marketing-for-hotel', changefreq: 'weekly', priority: '0.7', lang: 'id' },
-  { path: '/blog/pillar/booking-engine', changefreq: 'weekly', priority: '0.7', lang: 'id' },
-  { path: '/blog/pillar/ai-agent', changefreq: 'weekly', priority: '0.7', lang: 'id' },
+  { path: '/blog/pillar/digital-marketing-bali', changefreq: 'weekly', priority: '0.7', altPath: "/en/blog/pillar/digital-marketing-bali", lang: 'id' },
+  { path: '/blog/pillar/google-ads', changefreq: 'weekly', priority: '0.7', altPath: "/en/blog/pillar/google-ads", lang: 'id' },
+  { path: '/blog/pillar/digital-marketing-for-hotel', changefreq: 'weekly', priority: '0.7', altPath: "/en/blog/pillar/digital-marketing-for-hotel", lang: 'id' },
+  { path: '/blog/pillar/booking-engine', changefreq: 'weekly', priority: '0.7', altPath: "/en/blog/pillar/booking-engine", lang: 'id' },
+  { path: '/blog/pillar/ai-agent', changefreq: 'weekly', priority: '0.7', altPath: "/en/blog/pillar/ai-agent", lang: 'id' },
 ];
 
 type PostRow = { id: number; slug: string; language: string | null; pub_date: string | null; updated_at: string | null };

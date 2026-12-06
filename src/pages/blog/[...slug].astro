@@ -1,6 +1,7 @@
 ---
 import { Image } from "astro:assets";
 import { marked } from "marked";
+import { normalizeContactHrefs } from "../../lib/contact-links";
 import SwissLayout from "../../components/SwissLayout.astro";
 import FormattedDate from "../../components/FormattedDate.astro";
 import { SITE_URL } from "../../consts";
@@ -185,12 +186,15 @@ function toISO(d: string | null | undefined): string | undefined {
 // future-dated Article entity on 2 posts (P0a). Belt-and-suspenders: even after the
 // D1 content is cleaned, the template refuses to render body scripts.
 const rawContent = post ? String(marked.parse(post.content)) : "";
-const content = rawContent
+const content = normalizeContactHrefs(rawContent)
 	.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
 	.replace(/<h1(\s[^>]*)?>/gi, "<h2$1>")
 	.replace(/<\/h1>/gi, "</h2>")
 	.replace(/src=["'](?!https?:\/\/|\/)([^"']+)["']/gi, 'src="/images/heroes/$1"')
-	.replace(/\/images\/heroes\/([^"']+)\.png/gi, '/images/heroes/$1.webp');
+	.replace(/\/images\/heroes\/([^"']+)\.png/gi, '/images/heroes/$1.webp')
+	// Keep every cell accessible without allowing wide tables to widen the page.
+	.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (table) =>
+		`<div class="article-table-scroll" role="region" aria-label="${isPostEn ? 'Scrollable article table' : 'Tabel artikel yang dapat digeser'}" tabindex="0">${table}</div>`);
 
 const seoTitleBySlug: Record<string, string> = {
 	"digital-marketing-agency-bali-hospitality": "Cara Memilih Digital Marketing Agency Bali untuk Hotel",
@@ -437,7 +441,13 @@ if (post) {
 			});
 		}
 		hits.sort((a, b) => b.score - a.score);
-		relatedArticles.push(...hits.slice(0, KG_TOP_N));
+		// Vector matches are chunks: retain the best-scoring chunk per article.
+		const seenSlugs = new Set<string>();
+		relatedArticles.push(...hits.filter((hit) => {
+			if (seenSlugs.has(hit.slug)) return false;
+			seenSlugs.add(hit.slug);
+			return true;
+		}).slice(0, KG_TOP_N));
 	} catch {
 		// degrade: no related module on any query failure
 	}
@@ -463,17 +473,12 @@ const authorResolvedName =
 	post?.author_name ?? post?.author ?? null;
 const isPersonAuthor =
 	authorResolvedName === "Daniel Santoso";
-const authorLD = isPersonAuthor
-	? {
-			"@type": "Person",
-			name: "Daniel Santoso",
-			url: `${SITE_URL}/daniel-santoso`,
-		}
-	: {
-			"@type": "Organization",
-			"@id": `${SITE_URL}/#organization`,
-		};
 const authorDisplayName = authorResolvedName || "Alpha Digital Agency";
+const authorLD = isPersonAuthor
+  ? { "@type": "Person", "@id": SITE_URL + "/daniel-santoso/#person", name: authorDisplayName, url: SITE_URL + "/daniel-santoso" }
+  : authorDisplayName === "Alpha Digital Agency"
+    ? { "@type": "Organization", "@id": SITE_URL + "/#organization", name: authorDisplayName, url: SITE_URL }
+    : { "@type": "Organization", name: authorDisplayName };
 
 const blogPostingLD = post ? {
 	"@context": "https://schema.org",
@@ -560,6 +565,7 @@ const aboutProp = post?.pillar_id ? [PILLAR_ABOUT[post.pillar_id]].filter(Boolea
 	description={seoDescription}
 	currentPage="blog"
 	image={heroImageAbsolute}
+	imageAlt={heroImageAbsolute ? heroAlt : undefined}
 	article={{ publishedTime: publishedISO, modifiedTime: modifiedISO }}
 	mainEntity={blogPostingLD}
 	breadcrumbs={breadcrumbsProp}
@@ -787,3 +793,11 @@ const aboutProp = post?.pillar_id ? [PILLAR_ABOUT[post.pillar_id]].filter(Boolea
 	</section>
 </SwissLayout>
 )}
+
+<style>
+	:global(.article-table-scroll) {
+		max-width: 100%;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+	}
+</style>
