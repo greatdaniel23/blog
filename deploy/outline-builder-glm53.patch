@@ -1,0 +1,35 @@
+Configure the Alpha outline-builder Worker with OUTLINE_MODEL=@cf/zai-org/glm-5.3.
+Apply this patch to its index.js module to use the structured JSON response
+contract on both the first request and its format retry.
+
+--- a/index.js
++++ b/index.js
+@@ -1057,4 +1057,11 @@
+         const ctx = await loadPillarContext(env2.DB, body.pillar_id);
+         const prompt = buildOutlinePrompt(body.keyword, ctx);
++        const modelOptions = env2.OUTLINE_MODEL === "@cf/zai-org/glm-5.3"
++          ? {
++              reasoning_effort: "low",
++              response_format: { type: "json_object" },
++              max_completion_tokens: 16000
++            }
++          : { max_tokens: 4096 };
+         const aiResponse = await env2.AI.run(env2.OUTLINE_MODEL, {
+           messages: [
+@@ -1062,8 +1069,5 @@
+             { role: "user", content: prompt }
+           ],
+-          // 6-8 H2 sections x 3-5 key points + FAQ exceeds 2048 tokens with
+-          // GLM-4.7-flash; truncation produced invalid JSON -> 500 -> blog-agent
+-          // silently degraded to outline-less generation (2026-08-07).
+-          max_tokens: 4096,
++          ...modelOptions,
+           temperature: 0.5
+         });
+@@ -1080,5 +1084,5 @@
+ CRITICAL: The previous response was truncated and failed JSON parsing. Output a COMPLETE valid JSON object. Keep key_points concise (max 4 per section). No markdown fences, no commentary.` }
+             ],
+-            max_tokens: 4096,
++            ...modelOptions,
+             temperature: 0.5
+           });
