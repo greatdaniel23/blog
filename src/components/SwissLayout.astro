@@ -19,10 +19,10 @@ interface Props {
         modifiedTime?: string;
     };
     /** Unified @graph page nodes (Knowledge Graph SEO v3) — passed to SeoGraph. */
-    mainEntity?: object;
-    breadcrumbs?: { name: string; url: string }[];
-    faq?: { q: string; a: string }[];
-    howto?: { name?: string; steps: { name: string; text: string }[] };
+    mainEntity?: object | null;
+    breadcrumbs?: { name: string; url: string }[] | null;
+    faq?: { q: string; a: string }[] | null;
+    howto?: { name?: string; steps: { name: string; text: string }[] } | null;
     extraNodes?: object[];
     /** Entity topics for WebPage.about — Wikidata-verified QIDs only (Gap #6). */
     about?: { name: string; sameAs?: string }[] | null;

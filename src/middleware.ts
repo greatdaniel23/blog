@@ -1,18 +1,12 @@
 import { defineMiddleware } from 'astro:middleware';
+import { getLocaleFromPath } from './i18n/utils';
 
 export const onRequest = defineMiddleware(async (context, next) => {
     const { url, cookies, locals, request } = context;
 
     // ── Locale detection ──────────────────────────────────────────────────────
-    // worker.ts rewrites /en/* → /* and sets X-Locale: en for English routes.
-    // Read it here so components/SwissLayout can reference Astro.locals.locale
-    // for the <html lang="..."> attribute.
-    const xLocale = request.headers.get('X-Locale');
-    if (xLocale === 'en') {
-        (locals as any).locale = 'en';
-    } else {
-        (locals as any).locale = 'id';
-    }
+    // The Workers entry point sets the header; the dev server serves /en/ directly.
+    locals.locale = request.headers.get('X-Locale') === 'en' ? 'en' : getLocaleFromPath(url.pathname);
 
     // ── No-trailing-slash canonicalization (301) ─────────────────────────────
     // SAFE re-implementation of no-slash canonicalization WITHOUT flipping the

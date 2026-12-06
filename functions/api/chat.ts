@@ -1,7 +1,13 @@
+import type * as Workers from "@cloudflare/workers-types";
+
+// These globals are provided by the Cloudflare Pages runtime.
+declare const fetch: typeof Workers.fetch;
+declare const Response: typeof Workers.Response;
+
 // functions/api/chat.ts
 // Same-origin proxy for the AI Agent demo chat endpoint.
 // Replaces the workers.dev URL exposed in /ai-agent/demo/.
-export const onRequestPost: PagesFunction<{ AI_AGENT_UPSTREAM: string }> = async ({ request, env }) => {
+export const onRequestPost: Workers.PagesFunction<Pick<Env, "AI_AGENT_UPSTREAM">> = async ({ request, env }) => {
   const upstream = env.AI_AGENT_UPSTREAM;
   if (!upstream) {
     return new Response(JSON.stringify({ error: "upstream not configured" }), {

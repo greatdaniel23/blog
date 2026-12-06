@@ -137,10 +137,8 @@ const organizationLD = {
 		"Google Tag Manager",
 		"Search Console Optimization",
 	],
+	...(sameAsList.length > 0 && { sameAs: sameAsList }),
 };
-if (sameAsList.length > 0) {
-	organizationLD.sameAs = sameAsList;
-}
 
 // Merged dedup LocalBusiness node (Phase A item 3): one #localbusiness per page,
 // inside @graph. Data = Daniel's confirmed business record 2026-08-05 (address,

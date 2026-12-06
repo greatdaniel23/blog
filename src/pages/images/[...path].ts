@@ -1,3 +1,4 @@
+import { imageResponse } from "@/lib/r2";
 export const prerender = false;
 
 export async function GET({ params, locals }: { params: { path?: string }; locals: App.Locals }) {
@@ -39,11 +40,9 @@ export async function GET({ params, locals }: { params: { path?: string }; local
             return new Response("Not Found", { status: 404 });
         }
 
-        return new Response(object.body, {
-            headers: {
-                "Content-Type": object.httpMetadata?.contentType || (path.endsWith('.webp') ? "image/webp" : "image/png"),
-                "Cache-Control": "public, max-age=31536000, immutable",
-            },
+        return imageResponse(object, {
+            "Content-Type": object.httpMetadata?.contentType || (path.endsWith('.webp') ? "image/webp" : "image/png"),
+            "Cache-Control": "public, max-age=31536000, immutable",
         });
     } catch (error) {
         console.error("Image fetch error:", error);

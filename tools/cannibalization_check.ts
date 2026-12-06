@@ -48,7 +48,7 @@ function sh(cmd: string): string {
   });
 }
 
-function runD1(query: string): unknown[] {
+function runD1<Row>(query: string): { results?: Row[] }[] {
   // --command (not --file): on this wrangler version, --file returns only a
   // batch summary ("Total queries executed") and DROPS the SELECT rows.
   const out = sh(`npx wrangler d1 execute blogdatabase --remote --json --command "${query.replace(/"/g, '\\"')}"`);
@@ -60,12 +60,12 @@ function runD1(query: string): unknown[] {
   if (jsonStart < 0 || jsonEnd <= jsonStart) {
     throw new Error(`no JSON array in wrangler output: ${out.slice(0, 200)}`);
   }
-  return JSON.parse(out.slice(jsonStart, jsonEnd + 1)) as unknown[];
+  return JSON.parse(out.slice(jsonStart, jsonEnd + 1)) as { results?: Row[] }[];
 }
 
 function fetchRegistry(): Row[] {
-  const parsed = runD1("SELECT static_url, primary_keyword, keyword_group FROM static_node_keywords;");
-  return (parsed[0]?.results ?? []) as Row[];
+  const parsed = runD1<Row>("SELECT static_url, primary_keyword, keyword_group FROM static_node_keywords;");
+  return parsed[0]?.results ?? [];
 }
 
 function findConflicts(text: string, registry: Row[]) {
@@ -88,8 +88,8 @@ function main() {
 
   if (allMode) {
     // Sweep mode: pull all published post titles and report overlaps.
-    const parsed = runD1("SELECT id, slug, title FROM posts WHERE is_published = 1;");
-    const posts = (parsed[0]?.results ?? []) as { id: number; slug: string; title: string }[];
+    const parsed = runD1<{ id: number; slug: string; title: string }>("SELECT id, slug, title FROM posts WHERE is_published = 1;");
+    const posts = parsed[0]?.results ?? [];
     let blocked = 0;
     let warned = 0;
     for (const post of posts) {

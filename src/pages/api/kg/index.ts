@@ -29,12 +29,6 @@ interface PostRow {
   updated_at: string | null;
 }
 
-interface Env {
-  DB: D1Database;
-  VECTORIZE: VectorizeIndex;
-  AI: Ai;
-}
-
 const STATIC_TARGET: Record<string, string> = {
   "google-ads": "/services/google-ads",
   "booking-engine": "/services/booking-engine",
@@ -78,7 +72,7 @@ async function withRateBackoff<T>(fn: () => Promise<T>, maxAttempts = 3): Promis
   throw new Error("Unreachable");
 }
 
-async function verifyToken(env: Env, token: string | null, secret: string): Promise<boolean> {
+async function verifyToken(token: string | undefined, secret: string | undefined): Promise<boolean> {
   if (!token || !secret) return false;
   const a = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
@@ -91,7 +85,7 @@ async function verifyToken(env: Env, token: string | null, secret: string): Prom
 }
 
 export const GET: APIRoute = async ({ locals, request }) => {
-  const env = (locals as any).runtime?.env as Env;
+  const env = locals.runtime?.env;
   if (!env?.VECTORIZE) {
     return Response.json({ ok: false, error: "VECTORIZE binding missing" }, { status: 503 });
   }
@@ -100,13 +94,13 @@ export const GET: APIRoute = async ({ locals, request }) => {
 };
 
 export const POST: APIRoute = async ({ locals, request }) => {
-  const env = (locals as any).runtime?.env as Env;
+  const env = locals.runtime?.env;
   if (!env?.VECTORIZE) return Response.json({ ok: false, error: "VECTORIZE binding missing" }, { status: 503 });
   if (!env.AI) return Response.json({ ok: false, error: "AI (Workers AI) binding missing — add [[ai]] binding to wrangler.toml" }, { status: 503 });
 
-  const secret = (env as any).KG_SYNC_TOKEN as string | undefined;
+  const secret = env.KG_SYNC_TOKEN;
   const auth = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
-  if (!(await verifyToken(env, auth, secret ?? ""))) {
+  if (!(await verifyToken(auth, secret))) {
     return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 

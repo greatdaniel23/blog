@@ -23,12 +23,6 @@ import type { APIRoute } from "astro";
 
 export const prerender = false;
 
-interface Env {
-  VECTORIZE: VectorizeIndex;
-  AI: Ai;
-  KG_QUERY_TOKEN?: string;
-}
-
 interface QueryBody {
   text?: string;
   language?: string;
@@ -76,7 +70,7 @@ async function embedText(env: Env, text: string): Promise<number[]> {
 }
 
 export const POST: APIRoute = async ({ locals, request }) => {
-  const env = (locals as any).runtime?.env as Env;
+  const env = locals.runtime?.env;
   if (!env?.VECTORIZE) {
     return Response.json({ ok: false, error: "VECTORIZE binding missing" }, { status: 503 });
   }

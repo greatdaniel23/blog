@@ -1,4 +1,4 @@
-// Authentication helper functions
+import type { AstroCookies } from "astro";
 
 interface AdminUser {
     id: number;
@@ -12,7 +12,7 @@ interface Session {
     expires_at: string;
 }
 
-export async function getSession(cookies: any, db: any): Promise<{ user: AdminUser | null }> {
+export async function getSession(cookies: AstroCookies, db: Env["DB"] | undefined): Promise<{ user: AdminUser | null }> {
     const sessionId = cookies.get('session_id')?.value;
 
     if (!sessionId || !db) {

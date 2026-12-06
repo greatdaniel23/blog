@@ -15,7 +15,7 @@ function originIsAllowed(request: Request): boolean {
     const origin = request.headers.get('origin');
     // This endpoint proxies a browser-facing write. Require a present,
     // explicitly allowlisted Origin; Sec-Fetch-Site is not an auth signal.
-    return Boolean(origin) && ALLOWED_ORIGINS.has(origin);
+    return origin !== null && ALLOWED_ORIGINS.has(origin);
 }
 
 /** Same-origin proxy for the public consultation-request contract. */

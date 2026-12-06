@@ -58,7 +58,7 @@ function sh(cmd: string): string {
   });
 }
 
-function runD1(query: string): unknown[] {
+function runD1<Row>(query: string): { results?: Row[] }[] {
   // --command (not --file): on this wrangler version, --file returns only a
   // batch summary ("Total queries executed") and DROPS the SELECT rows.
   const out = sh(`npx wrangler d1 execute blogdatabase --remote --json --command "${query.replace(/"/g, '\\"')}"`);
@@ -70,14 +70,14 @@ function runD1(query: string): unknown[] {
   if (jsonStart < 0 || jsonEnd <= jsonStart) {
     throw new Error(`no JSON array in wrangler output: ${out.slice(0, 200)}`);
   }
-  return JSON.parse(out.slice(jsonStart, jsonEnd + 1)) as unknown[];
+  return JSON.parse(out.slice(jsonStart, jsonEnd + 1)) as { results?: Row[] }[];
 }
 
 function run(): Post[] {
-  const parsed = runD1(
+  const parsed = runD1<Post>(
     "SELECT id, slug, title, pub_date, last_audit_date, decay_status FROM posts WHERE is_published = 1;",
   );
-  return (parsed[0]?.results ?? []) as Post[];
+  return parsed[0]?.results ?? [];
 }
 
 function main() {

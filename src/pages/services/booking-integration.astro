@@ -5,7 +5,7 @@ import Icon from "../../components/Icon.astro";
 
 // SSR required — reads Astro.locals.locale set by middleware via X-Locale header
 
-const locale = (Astro.locals as any).locale || 'id';
+const locale = Astro.locals.locale || 'id';
 const isEn = locale === 'en';
 
 const t = {

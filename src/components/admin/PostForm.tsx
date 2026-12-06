@@ -112,13 +112,14 @@ export default function PostForm({ initialData, isEditing = false, onSubmit, api
                     <label htmlFor="hero_image" className="wp-form-label">Featured Image</label>
                     <div style={{ display: 'flex', gap: '10px' }}>
                         <input
-                            type="url"
+                            type={formData.hero_image.startsWith('/') ? 'text' : 'url'}
+                            inputMode="url"
                             id="hero_image"
                             name="hero_image"
                             className="wp-form-input"
                             value={formData.hero_image}
                             onChange={handleChange}
-                            placeholder="https://..."
+                            placeholder="/images/… or https://…"
                             style={{ flex: 1 }}
                             required
                         />

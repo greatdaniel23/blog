@@ -120,8 +120,7 @@ function isoDate(v: string | null): string | null {
 }
 
 export const GET: APIRoute = async ({ locals }) => {
-  const env: any = (locals as any).runtime?.env ?? {};
-  const db: D1Database | undefined = env.DB;
+  const db = locals.runtime?.env.DB;
 
   let posts: PostRow[] = [];
   const pairMap = new Map<number, number>(); // id_post_id -> en_post_id & en_post_id -> id_post_id
@@ -148,13 +147,12 @@ export const GET: APIRoute = async ({ locals }) => {
           .all<PairRow>()
       ]);
 
-      posts = (postRes.results ?? []) as PostRow[];
+      posts = postRes.results ?? [];
       for (const p of posts) {
         postMap.set(p.id, p);
       }
 
-      const pairs = (pairRes.results ?? []) as PairRow[];
-      for (const pair of pairs) {
+      for (const pair of pairRes.results ?? []) {
         pairMap.set(pair.id_post_id, pair.en_post_id);
         pairMap.set(pair.en_post_id, pair.id_post_id);
       }

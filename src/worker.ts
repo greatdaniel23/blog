@@ -2,6 +2,10 @@ import type { SSRManifest } from 'astro';
 import { App } from 'astro/app';
 import { handle } from '@astrojs/cloudflare/handler';
 
+type IncomingRequest = Parameters<typeof handle>[2];
+type WorkerRuntime = import('@astrojs/cloudflare').Runtime<Env>['runtime'];
+declare const Request: typeof import('@cloudflare/workers-types').Request;
+
 const CANONICAL_ORIGIN = 'https://alphadigitalagency.id';
 const NOINDEX = 'noindex, nofollow';
 
@@ -61,10 +65,10 @@ function mustRedirectToCanonical(hostname: string): boolean {
  *   middleware.ts reads the header and sets locals.locale
  *   Pages/components read locals.locale and call t(locale, key)
  */
-function markEnglishRequest(request: Request): Request {
-	const headers = new Headers(request.headers);
-	headers.set('X-Locale', 'en');
-	return new Request(request, { headers });
+function markEnglishRequest(request: IncomingRequest): IncomingRequest {
+	const localized: IncomingRequest = new Request(request);
+	localized.headers.set('X-Locale', 'en');
+	return localized;
 }
 
 export function createExports(manifest: SSRManifest) {
@@ -72,7 +76,7 @@ export function createExports(manifest: SSRManifest) {
 
 	return {
 		default: {
-			async fetch(request: Request, env: any, context: any): Promise<Response> {
+			async fetch(request: IncomingRequest, env: WorkerRuntime['env'], context: WorkerRuntime['ctx']): Promise<Response> {
 				const incoming = new URL(request.url);
 
 				// Legacy service-URL 301s — run BEFORE the /en/ rewrite so both

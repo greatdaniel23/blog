@@ -678,7 +678,7 @@ import Icon from "../../components/Icon.astro";
         <p class="hero-subtitle">Digital marketing crafted for Bali's finest villas and hotels.</p>
         <a href="#services" class="hero-cta">
             Discover
-            <Icon name="arrow_forward" class=""  style="font-size: 18px; font-variation-settings: 'FILL' 0, 'wght' 400;"/>
+            <Icon name="arrow_forward" size={18} style="font-variation-settings: 'FILL' 0, 'wght' 400;" />
         </a>
         <div class="scroll-indicator">Scroll</div>
     </div>
@@ -850,7 +850,7 @@ import Icon from "../../components/Icon.astro";
             root.style.setProperty("--mouse-x", `${x * 20}px`);
             root.style.setProperty("--mouse-y", `${y * 10}px`);
 
-            const layers = hero.querySelectorAll(".parallax-layer");
+            const layers = hero.querySelectorAll<HTMLElement>(".parallax-layer");
             const speeds = [0.08, 0.15, 0.3, -0.05];
             layers.forEach((layer, i) => {
                 if (i < 4) {
@@ -862,7 +862,7 @@ import Icon from "../../components/Icon.astro";
         });
 
         hero.addEventListener("mouseleave", () => {
-            const layers = hero.querySelectorAll(".parallax-layer");
+            const layers = hero.querySelectorAll<HTMLElement>(".parallax-layer");
             const currentScroll = parseFloat(root.style.getPropertyValue("--scroll-offset")) || 0;
             const speeds = [0.08, 0.15, 0.3, -0.05];
             layers.forEach((layer, i) => {

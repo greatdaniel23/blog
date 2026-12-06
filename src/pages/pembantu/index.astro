@@ -1,4 +1,5 @@
 ---
+import AdminNavigation from "@/components/admin/AdminNavigation.astro";
 import { getSession } from "../../lib/auth";
 import Icon from "../../components/Icon.astro";
 
@@ -54,31 +55,8 @@ if (env?.DB) {
     <link rel="stylesheet" href="/pembantu/dashboard.css" />
   </head>
   <body>
-    <!-- Top Admin Bar -->
-    <div class="wp-admin-bar">
-      <div class="wp-admin-bar-left">
-        <span class="wp-admin-bar-logo">Alpha Admin</span>
-      </div>
-      <div class="wp-admin-bar-right">
-        <span class="wp-admin-bar-user">Howdy, {user.name}</span>
-        <a href="/" target="_blank" class="wp-admin-bar-link">
-          <Icon name="open_in_new" class="" style="font-size: 18px;" />
-          </a>
-        </li>
-        <li class="wp-sidebar-item">
-          <a href="/pembantu/posts" class="wp-sidebar-link">
-            <Icon name="article" class="wp-sidebar-icon" />
-          </a>
-        </li>
-        <li class="wp-sidebar-item">
-          <a href="/pembantu/gallery" class="wp-sidebar-link">
-            <Icon name="photo_library" class="wp-sidebar-icon" />
-          </a>
-        </li>
-      </ul>
-    </nav>
+    <AdminNavigation userName={user.name} active="dashboard" />
 
-    <!-- Main Content -->
     <div class="wp-wrap">
       <h1 class="wp-heading">Dashboard</h1>
 
@@ -194,14 +172,5 @@ if (env?.DB) {
         </div>
       </div>
     </div>
-
-    <script>
-      document
-        .getElementById("logout-btn")
-        ?.addEventListener("click", async () => {
-          await fetch("/api/auth/logout", { method: "POST" });
-          window.location.href = "/pembantu/login";
-        });
-    </script>
   </body>
 </html>

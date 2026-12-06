@@ -1,4 +1,5 @@
 ---
+import AdminNavigation from "@/components/admin/AdminNavigation.astro";
 import { getSession } from "../../../lib/auth";
 import Icon from "../../../components/Icon.astro";
 
@@ -9,13 +10,16 @@ if (!user) {
     return Astro.redirect("/pembantu/login");
 }
 
-let images: any[] = [];
-if (env?.DB) {
-    const result = await env.DB.prepare(
-        "SELECT * FROM gallery ORDER BY created_at DESC",
-    ).all();
-    images = result.results || [];
+interface GalleryRow {
+    id: number;
+    image_url: string;
+    caption: string | null;
+    created_at: string;
 }
+
+const { results: images } = await env.DB.prepare(
+    "SELECT id, image_url, caption, created_at FROM gallery ORDER BY created_at DESC",
+).all<GalleryRow>();
 ---
 
 <!doctype html>
@@ -28,38 +32,15 @@ if (env?.DB) {
         <link rel="stylesheet" href="/pembantu/dashboard.css" />
     </head>
     <body>
-        <!-- Top Admin Bar -->
-        <div class="wp-admin-bar">
-            <div class="wp-admin-bar-left">
-                <span class="wp-admin-bar-logo">Alpha Admin</span>
-            </div>
-            <div class="wp-admin-bar-right">
-                <span class="wp-admin-bar-user">Howdy, {user.name}</span>
-                <a href="/" target="_blank" class="wp-admin-bar-link">
-                    <Icon name="open_in_new" class="" style="font-size: 18px;" />
-                    </a>
-                </li>
-                <li class="wp-sidebar-item">
-                    <a href="/pembantu/posts" class="wp-sidebar-link">
-                        <Icon name="article" class="wp-sidebar-icon" />
-                    </a>
-                </li>
-                <li class="wp-sidebar-item">
-                    <a href="/pembantu/gallery" class="wp-sidebar-link active">
-                        <Icon name="photo_library" class="wp-sidebar-icon" />
-                    </a>
-                </li>
-            </ul>
-        </nav>
+        <AdminNavigation userName={user.name} active="gallery" />
 
-        <!-- Main Content -->
         <div class="wp-wrap">
             <div
                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;"
             >
                 <h1 class="wp-heading" style="margin: 0;">Media Library</h1>
                 <button id="upload-btn" class="wp-button">
-                    <Icon name="cloud_upload" class="" style="font-size: 18px; vertical-align: middle; margin-right: 4px;" />
+                    <Icon name="cloud_upload" size={18} style="vertical-align: middle; margin-right: 4px;" />
                     Add New
                 </button>
             </div>
@@ -114,7 +95,7 @@ if (env?.DB) {
                 style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px;"
             >
                 {
-                    images.map((img: any) => (
+                    images.map((img) => (
                         <div class="wp-widget" style="margin: 0;">
                             <div style="aspect-ratio: 16/9; overflow: hidden; background: #f0f0f1; border-bottom: 1px solid var(--wp-border);">
                                 <img
@@ -137,7 +118,7 @@ if (env?.DB) {
                                 </div>
                                 <div style="margin-top: 8px; display: flex; justify-content: flex-end;">
                                     <button
-                                        onclick={`deleteImage(${img.id})`}
+                                        type="button" name="delete-image" value={img.id}
                                         style="color: var(--error); background: none; border: none; cursor: pointer; font-size: 12px;"
                                     >
                                         Delete
@@ -150,9 +131,7 @@ if (env?.DB) {
                 {
                     images.length === 0 && (
                         <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--gray-700); background: #fff; border: 1px solid var(--wp-border);">
-                            <Icon name="photo_library" class="" 
-                                style="font-size: 48px; color: var(--gray-300); margin-bottom: 10px; display: block;"
-                            />
+                            <Icon name="photo_library" size={48} style="color: var(--gray-300); margin-bottom: 10px; display: block;" />
                             No images found in the gallery.
                         </div>
                     )
@@ -161,13 +140,6 @@ if (env?.DB) {
         </div>
 
         <script>
-            // Logout Script
-            document
-                .getElementById("logout-btn")
-                ?.addEventListener("click", async () => {
-                    await fetch("/api/auth/logout", { method: "POST" });
-                    window.location.href = "/pembantu/login";
-                });
 
             // Upload Toggle Scripts
             const uploadBtn = document.getElementById("upload-btn");
@@ -182,13 +154,12 @@ if (env?.DB) {
                 if (uploadArea) uploadArea.style.display = "none";
             });
 
-            // Delete Script
             // Upload Logic
             const dropZone = document.getElementById("drop-zone");
-            const fileInput = document.getElementById("file-input");
+            const fileInput = document.querySelector<HTMLInputElement>("#file-input");
             const fileList = document.getElementById("file-list");
-            const startUploadBtn = document.getElementById("start-upload");
-            let selectedFiles = [];
+            const startUploadBtn = document.querySelector<HTMLButtonElement>("#start-upload");
+            const selectedFiles: File[] = [];
 
             // Drag & Drop
             dropZone?.addEventListener("dragover", (e) => {
@@ -209,20 +180,22 @@ if (env?.DB) {
                 }
             });
 
-            fileInput?.addEventListener("change", (e) => {
-                if (e.target.files) handleFiles(e.target.files);
+            fileInput?.addEventListener("change", () => {
+                if (fileInput.files) handleFiles(fileInput.files);
             });
 
-            function handleFiles(files) {
-                selectedFiles = [...selectedFiles, ...Array.from(files)];
+            function handleFiles(files: FileList) {
+                selectedFiles.push(...Array.from(files));
                 updateFileList();
             }
 
             function updateFileList() {
                 if (!fileList || !startUploadBtn) return;
-                fileList.innerHTML = selectedFiles
-                    .map((f) => `<div>• ${f.name}</div>`)
-                    .join("");
+                fileList.replaceChildren(...selectedFiles.map((file) => {
+                    const row = document.createElement("div");
+                    row.textContent = `• ${file.name}`;
+                    return row;
+                }));
                 startUploadBtn.disabled = selectedFiles.length === 0;
             }
 
@@ -260,28 +233,18 @@ if (env?.DB) {
                 }
             });
 
-            // Delete Script
-            window.deleteImage = async (id) => {
-                if (!confirm("Are you sure you want to delete this image?"))
-                    return;
-
-                try {
-                    const response = await fetch(
-                        `/api/pembantu/gallery/${id}`,
-                        {
-                            method: "DELETE",
-                        },
-                    );
-
-                    if (response.ok) {
-                        window.location.reload();
-                    } else {
-                        alert("Failed to delete image");
+            document.querySelectorAll<HTMLButtonElement>('button[name="delete-image"]').forEach((button) => {
+                button.addEventListener("click", async () => {
+                    if (!confirm("Are you sure you want to delete this image?")) return;
+                    try {
+                        const response = await fetch(`/api/pembantu/gallery/${button.value}`, { method: "DELETE" });
+                        if (response.ok) window.location.reload();
+                        else alert("Failed to delete image");
+                    } catch {
+                        alert("Error deleting image");
                     }
-                } catch (error) {
-                    alert("Error deleting image");
-                }
-            };
+                });
+            });
         </script>
     </body>
 </html>

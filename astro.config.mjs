@@ -15,6 +15,7 @@ import { defineConfig } from 'astro/config';
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 
+/** @returns {import('astro').AstroIntegration} */
 function addCSSPreloadHints() {
 	return {
 		name: 'add-css-preload-hints',
@@ -26,6 +27,7 @@ function addCSSPreloadHints() {
 					distPath = distPath.replace(/^\/([A-Za-z]:)/, '$1').replace(/\//g, '\\');
 				}
 
+				/** @param {string} dirPath */
 				function processDir(dirPath) {
 					let entries;
 					try { entries = readdirSync(dirPath); } catch { return; }
@@ -62,6 +64,7 @@ function addCSSPreloadHints() {
 				const routesPath = join(distPath, '_routes.json');
 				try {
 					const routesRaw = readFileSync(routesPath, 'utf-8');
+					/** @type {{ exclude: string[] }} */
 					const routes = JSON.parse(routesRaw);
 					routes.exclude = routes.exclude.filter(
 						(p) => p !== '/images/*',
@@ -69,7 +72,7 @@ function addCSSPreloadHints() {
 					writeFileSync(routesPath, JSON.stringify(routes, null, 2), 'utf-8');
 					console.log('[routes] Removed /images/* from exclude list');
 				} catch (e) {
-					console.warn('[routes] Could not patch _routes.json:', e.message);
+					console.warn('[routes] Could not patch _routes.json:', e instanceof Error ? e.message : String(e));
 				}
 			},
 		},

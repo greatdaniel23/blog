@@ -181,8 +181,7 @@ function toISO(d: string | null | undefined): string | undefined {
 	return s.replace(" ", "T") + "+08:00";
 }
 
-// Strip any embedded scripts from the post body. Post markdown must never carry
-// <script> — an embedded application/ld+json Article block was producing a second,
+// Strip embedded scripts from the post body. An embedded JSON-LD block produced a second,
 // future-dated Article entity on 2 posts (P0a). Belt-and-suspenders: even after the
 // D1 content is cleaned, the template refuses to render body scripts.
 const rawContent = post ? String(marked.parse(post.content)) : "";
@@ -398,8 +397,8 @@ const KG_TOP_N = 3;
 const KG_QUERY_TOP_K = 20;
 const KG_PILLAR_BOOST = 0.05;
 
-async function embedBGE(ai: unknown, text: string): Promise<number[]> {
-	const emb = await (ai as Ai).run("@cf/baai/bge-base-en-v1.5", { text: [text] });
+async function embedBGE(ai: Env["AI"], text: string): Promise<number[]> {
+	const emb = await ai.run("@cf/baai/bge-base-en-v1.5", { text: [text] });
 	// Same response handling as /api/kg routes: bge returns { data: [[...]] },
 	// some models { data: [{ embedding: [...] }] } — handle both.
 	const raw = emb as { data?: (number[] | { embedding?: number[] })[] };
@@ -415,7 +414,7 @@ if (post) {
 		const language = post.slug.endsWith("-en") ? "en" : "id";
 		const queryText = `${post.title} ${post.description ?? ""}`.trim();
 		const vector = await embedBGE(env.AI, queryText);
-		const res = await (env.VECTORIZE as VectorizeIndex).query(vector, {
+		const res = await env.VECTORIZE.query(vector, {
 			topK: KG_QUERY_TOP_K,
 			returnMetadata: "all",
 		});

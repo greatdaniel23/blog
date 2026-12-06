@@ -1,3 +1,4 @@
+import { imageResponse } from "@/lib/r2";
 import type { APIRoute } from 'astro';
 
 export const GET: APIRoute = async ({ locals, params }) => {
@@ -19,13 +20,7 @@ export const GET: APIRoute = async ({ locals, params }) => {
             return new Response('Image not found', { status: 404 });
         }
 
-        const headers = new Headers();
-        object.writeHttpMetadata(headers);
-        headers.set('etag', object.httpEtag);
-
-        return new Response(object.body, {
-            headers,
-        });
+        return imageResponse(object);
     } catch (error) {
         console.error('Error fetching image from R2:', error);
         return new Response('Internal Server Error', { status: 500 });

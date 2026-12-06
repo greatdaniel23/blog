@@ -7,7 +7,7 @@ import Icon from "../../components/Icon.astro";
 // Serves BOTH /services/seo-data (id) and /en/services/seo-data (worker rewrite,
 // verified live 2026-08-07) — same pattern as google-ads/foundation pages.
 
-const locale = (Astro.locals as any).locale || 'id';
+const locale = Astro.locals.locale || 'id';
 const isEn = locale === 'en';
 
 // Unique build string for post-deploy curl-grep verification (raw HTTP, not WebFetch)

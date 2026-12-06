@@ -1,3 +1,4 @@
+import { imageResponse } from "@/lib/r2";
 import type { APIRoute } from 'astro';
 
 export const GET: APIRoute = async ({ params, locals }) => {
@@ -28,7 +29,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
         headers.set('Cache-Control', 'public, max-age=31536000'); // Cache for 1 year
         headers.set('ETag', object.etag);
 
-        return new Response(object.body, { headers });
+        return imageResponse(object, headers);
 
     } catch (error) {
         console.error('Image fetch error:', error);

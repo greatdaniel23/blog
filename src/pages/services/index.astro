@@ -2,10 +2,11 @@
 import SwissLayout from "../../components/SwissLayout.astro";
 import { WA_JASA } from "../../lib/linkbio";
 import Icon from "../../components/Icon.astro";
+import { localizedPath } from "../../i18n/utils";
 
 // SSR required — reads Astro.locals.locale set by middleware via X-Locale header
 
-const locale = (Astro.locals as any).locale || 'id';
+const locale = Astro.locals.locale || 'id';
 const isEn = locale === 'en';
 
 // Unique build string for post-deploy curl-grep verification (raw HTTP, not WebFetch)
@@ -90,7 +91,7 @@ const breadcrumbs = [
     <h2 class="font-display font-bold text-xl md:text-2xl text-charcoal dark:text-white mb-6 text-center">{tx.servicesTitle}</h2>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       {tx.cards.map((s) => (
-        <a href={s.href} class="bg-white dark:bg-slate-900 border-2 border-charcoal dark:border-white shadow-premium dark:shadow-premium-dark p-6 card-swiss block">
+        <a href={localizedPath(s.href, locale)} class="bg-white dark:bg-slate-900 border-2 border-charcoal dark:border-white shadow-premium dark:shadow-premium-dark p-6 card-swiss block">
           <Icon name={s.icon} class="text-primary text-[30px]" />
           <h3 class="font-bold text-charcoal dark:text-white text-base mt-3 mb-1.5">{s.title}</h3>
           <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">{s.desc}</p>

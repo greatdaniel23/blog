@@ -1,0 +1,51 @@
+---
+import Icon from "../Icon.astro";
+
+interface Props {
+  userName: string;
+  active: "dashboard" | "posts" | "gallery";
+}
+
+const { userName, active } = Astro.props;
+const links = [
+  { key: "dashboard", label: "Dashboard", href: "/pembantu", icon: "dashboard" },
+  { key: "posts", label: "Posts", href: "/pembantu/posts", icon: "article" },
+  { key: "gallery", label: "Gallery", href: "/pembantu/gallery", icon: "photo_library" },
+];
+---
+
+<div class="wp-admin-bar">
+  <div class="wp-admin-bar-left">
+    <span class="wp-admin-bar-logo">Alpha Admin</span>
+  </div>
+  <div class="wp-admin-bar-right">
+    <span class="wp-admin-bar-user">Howdy, {userName}</span>
+    <a href="/" target="_blank" class="wp-admin-bar-link" aria-label="View site">
+      <Icon name="open_in_new" size={18} />
+    </a>
+    <button type="button" id="logout-btn" class="wp-admin-bar-link" aria-label="Log out"
+      style="background: none; border: none; cursor: pointer;">
+      <Icon name="logout" size={18} />
+    </button>
+  </div>
+</div>
+<nav class="wp-sidebar" aria-label="Admin">
+  <ul class="wp-sidebar-menu">
+    {links.map(({ key, label, href, icon }) => (
+      <li class="wp-sidebar-item">
+        <a href={href} class:list={["wp-sidebar-link", { active: key === active }]}
+          aria-current={key === active ? "page" : undefined}>
+          <Icon name={icon} class="wp-sidebar-icon" />
+          <span>{label}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
+
+<script>
+  document.getElementById("logout-btn")?.addEventListener("click", async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/pembantu/login";
+  });
+</script>

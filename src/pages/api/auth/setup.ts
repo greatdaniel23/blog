@@ -8,7 +8,7 @@ export async function GET(context: APIContext) {
         const { env } = context.locals.runtime;
 
         // Check if users exist
-        const countResult = await env.DB.prepare('SELECT COUNT(*) as count FROM admin_users').first();
+        const countResult = await env.DB.prepare('SELECT COUNT(*) as count FROM admin_users').first<{ count: number }>();
         if (countResult && countResult.count > 0) {
             return new Response('Users already exist. Setup skipped.', { status: 403 });
         }
@@ -27,6 +27,6 @@ export async function GET(context: APIContext) {
 
     } catch (error) {
         console.error('Setup error:', error);
-        return new Response(`Error: ${error.message}`, { status: 500 });
+        return new Response("Setup failed", { status: 500 });
     }
 }

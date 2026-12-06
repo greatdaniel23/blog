@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
 import { getSession } from "@/lib/auth";
 
+declare const File: typeof import("@cloudflare/workers-types").File;
+
 export const POST: APIRoute = async ({ locals, cookies, request }) => {
     const { env } = locals.runtime;
     const { user } = await getSession(cookies, env?.DB);
@@ -11,9 +13,9 @@ export const POST: APIRoute = async ({ locals, cookies, request }) => {
 
     try {
         const formData = await request.formData();
-        const files = formData.getAll('images') as File[];
+        const files = formData.getAll('images').filter((entry) => entry instanceof File);
 
-        if (!files || files.length === 0) {
+        if (files.length === 0) {
             return new Response(JSON.stringify({ error: 'No files uploaded' }), { status: 400 });
         }
 
@@ -26,7 +28,7 @@ export const POST: APIRoute = async ({ locals, cookies, request }) => {
                 const key = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
 
                 // Upload to R2
-                await env.IMAGES.put(key, file.stream(), {
+                await env.IMAGES.put(key, file, {
                     httpMetadata: { contentType: file.type }
                 });
 
