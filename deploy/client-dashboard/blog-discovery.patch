@@ -1,0 +1,54 @@
+Alpha client-dashboard Worker module update. Upload blog-discovery.mjs as an
+ES module and blog-discovery-panel.js as the text module blog-discovery-panel.source.txt.
+Keep the existing static assets and bindings. BLOG_GA4_MEASUREMENT_ID is the
+public site's measurement ID. The */10 cron checks whether a new GA4 snapshot is due.
+
+--- a/index.js
++++ b/index.js
+@@ -1,2 +1,4 @@
++import { readDiscovery, syncBlogConversion } from "./blog-discovery.mjs";
++import discoveryPanel from "./blog-discovery-panel.source.txt";
+ var __defProp = Object.defineProperty;
+ var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+@@ -6456,4 +6458,7 @@
+ var BUILD_ID = "WCC-20260911-R1";
+ var index_default = {
++  async scheduled(event, env, ctx) {
++    if (event.cron === "*/10 * * * *") ctx.waitUntil(syncBlogConversion(env, getAccessToken));
++  },
+   async fetch(request, env, ctx) {
+     const url = new URL(request.url);
+@@ -6474,4 +6479,33 @@
+     if (edgeAuth.response) return edgeAuth.response;
+     const req = edgeAuth.email ? new Request(request, { headers: { ...Object.fromEntries(request.headers.entries()), "Cf-Access-Authenticated-User": edgeAuth.email } }) : request;
++    if (url.hostname === "website.alphadigitalagency.id" && request.method === "GET") {
++      if (path === "/api/website/blog-discovery") {
++        const data = await readDiscovery(env);
++        if (data.conversion.latest?.report_end !== data.endDate || data.conversion.latest.state !== "ready") {
++          ctx.waitUntil(syncBlogConversion(env, getAccessToken));
++        }
++        return Response.json({ data }, { headers: { "Cache-Control": "private, no-store" } });
++      }
++      if (path === "/assets/alpha-blog-discovery.js") {
++        return new Response(discoveryPanel, { headers: {
++          "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "private, no-cache",
++          "X-Content-Type-Options": "nosniff"
++        } });
++      }
++      if (path === "/website" || path.startsWith("/website/")) {
++        const headers = new Headers(req.headers);
++        headers.delete("If-None-Match");
++        headers.delete("If-Modified-Since");
++        const shell = await serveSpaRequest(new Request(req, { headers }), env);
++        if (!shell.ok || !shell.headers.get("Content-Type")?.includes("text/html")) return shell;
++        const page = new HTMLRewriter().on("head", { element(head) {
++          head.append('<script type="module" src="/assets/alpha-blog-discovery.js"></script>', { html: true });
++        } }).transform(shell);
++        page.headers.set("Cache-Control", "private, no-store");
++        page.headers.delete("ETag");
++        page.headers.delete("Content-Length");
++        return page;
++      }
++    }
+     if (path.startsWith("/api/")) {
+       return handleApiRequest(req, env);
