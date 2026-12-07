@@ -1,0 +1,82 @@
+--- a/candidate.js
++++ b/candidate.js
+@@ -2083,7 +2083,7 @@
+         "@type": "BlogPosting",
+         "headline": "...",
+         "datePublished": "${today}",
+-        "author": { "@type": "Person", "name": "Alpha Digital Agent" }
++        "author": { "@type": "Person", "name": "Daniel Santoso" }
+       },
+       {
+         "@type": "FAQPage",
+@@ -2107,27 +2107,25 @@
+ function normalizeDraftSchema(schema, faq, title2, today) {
+   const baseSchema = schema && typeof schema === "object" ? { ...schema } : {};
+   const hasFaq = Array.isArray(faq) && faq.length > 0;
+-  let articleItem = {
+-    "@type": "BlogPosting",
+-    headline: title2,
+-    datePublished: today,
+-    author: { "@type": "Person", name: "Alpha Digital Agent" }
++  const graph = Array.isArray(baseSchema["@graph"]) ? [...baseSchema["@graph"]] : null;
++  const isArticle = (entry) => [entry?.["@type"]].flat().some((t) => ["BlogPosting", "Article", "NewsArticle"].includes(t));
++  const index = graph?.findIndex(isArticle) ?? -1;
++  const previous = index >= 0 ? graph[index] : isArticle(baseSchema) ? baseSchema : {};
++  const articleItem = {
++    ...previous,
++    "@type": previous["@type"] || "BlogPosting",
++    headline: previous.headline || title2,
++    datePublished: previous.datePublished || today,
++    author: { "@type": "Person", "@id": "https://alphadigitalagency.id/daniel-santoso/#person", name: "Daniel Santoso", url: "https://alphadigitalagency.id/daniel-santoso" }
+   };
+-  if (Array.isArray(baseSchema["@graph"])) {
+-    const existing = baseSchema["@graph"].find(
+-      (item) => ["BlogPosting", "Article", "NewsArticle"].includes(String(item["@type"]))
+-    );
+-    if (existing) articleItem = { ...existing };
+-  } else if (baseSchema["@type"] && ["BlogPosting", "Article", "NewsArticle"].includes(String(baseSchema["@type"]))) {
+-    articleItem = { ...baseSchema };
+-    delete articleItem["@context"];
+-  }
+-  if (!articleItem.headline) articleItem.headline = title2;
+-  if (!articleItem.datePublished) articleItem.datePublished = today;
+-  if (!articleItem.author) articleItem.author = { "@type": "Person", name: "Alpha Digital Agent" };
++  delete articleItem["@context"];
++  if (graph) {
++    if (index < 0) graph.unshift(articleItem);
++    else graph[index] = articleItem;
++  }
+   if (!hasFaq) {
+-    if (Array.isArray(baseSchema["@graph"])) {
+-      return { "@context": "https://schema.org", "@graph": baseSchema["@graph"] };
++    if (graph) {
++      return { "@context": "https://schema.org", "@graph": graph };
+     }
+     return { "@context": "https://schema.org", ...articleItem };
+   }
+@@ -2142,8 +2140,7 @@
+       }
+     }))
+   };
+-  if (Array.isArray(baseSchema["@graph"])) {
+-    const graph = [...baseSchema["@graph"]];
++  if (graph) {
+     const hasFaqPage = graph.some((item) => String(item["@type"]).includes("FAQPage"));
+     if (!hasFaqPage) graph.push(faqPageItem);
+     return { "@context": "https://schema.org", "@graph": graph };
+@@ -2824,11 +2821,11 @@
+ __name(deriveHeroAlt, "deriveHeroAlt");
+ async function writeDraft(env2, draft, heroImageUrl, keyword, pillarId, state, item, receipt) {
+   const pubDate = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
+-  const author = env2.BLOG_AGENT_NAME || "Alpha Digital Agent";
+-  const orgAuthor = await env2.DB.prepare(
+-    "SELECT id FROM authors WHERE name = 'Alpha Digital Agency' LIMIT 1"
++  const author = "Daniel Santoso";
++  const personAuthor = await env2.DB.prepare(
++    "SELECT id FROM authors WHERE name = 'Daniel Santoso' ORDER BY id LIMIT 1"
+   ).first();
+-  const authorId = orgAuthor?.id ?? null;
++  const authorId = personAuthor?.id ?? null;
+   const content = stripScriptTags(draft.content_markdown);
+   let faqJson = null;
+   if (draft.faq && Array.isArray(draft.faq) && draft.faq.length > 0) {

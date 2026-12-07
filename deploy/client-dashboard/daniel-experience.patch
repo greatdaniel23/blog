@@ -1,0 +1,60 @@
+--- a/index.js
++++ b/index.js
+@@ -1,6 +1,6 @@
+ import { readDiscovery, syncBlogConversion } from "./blog-discovery.mjs";
+ import discoveryPanel from "./blog-discovery-panel.source.txt";
+-import { handleBoardActions } from "./content-board-actions.mjs";
++import { handleBoardActions, ActionError, danielInput, matchDanielReplay, recordDanielExperience } from "./content-board-actions.mjs";
+ import boardActionPanel from "./content-board-actions-panel.source.txt";
+ var __defProp = Object.defineProperty;
+ var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+@@ -5696,7 +5696,7 @@
+       env.BLOG_DB.prepare("SELECT MAX(metric_date) d FROM post_gsc_metrics").first(),
+       env.BLOG_DB.prepare("SELECT MAX(fetched_at) d FROM gsc_keyword_cache").first()
+     ]);
+-    const columns = keys.map((stage) => ({ stage, label: COLUMN_LABELS[stage], count: grouped[stage].length, items: grouped[stage] }));
++    const columns = keys.map((stage) => ({ stage, label: stage === "daniel_approval" && new URL(request.url).hostname === "website.alphadigitalagency.id" ? "Daniel Experience" : COLUMN_LABELS[stage], count: grouped[stage].length, items: grouped[stage] }));
+     const latest = rows.reduce((current, row) => !current || row.updated_at > current ? row.updated_at : current, null);
+     const staleCount = rows.filter((row) => card(row).attention === "stale").length;
+     const auth = context(request, env);
+@@ -5751,9 +5751,17 @@
+   if (!requestId || !/^[A-Za-z0-9:_-]{8,128}$/.test(requestId)) return errorResponse("IDEMPOTENCY_KEY_REQUIRED", "A valid Idempotency-Key header is required");
+   try {
+     if (requestId.startsWith("board:") && !before.length) return errorResponse("VALIDATION_ERROR", "Reserved idempotency key", null, 422);
+-    const prior = await env.BLOG_DB.prepare("SELECT work_item_id FROM content_audit_events WHERE request_id=?").bind(requestId).first();
++    const alphaBoard = new URL(request.url).hostname === "website.alphadigitalagency.id";
++    const withExperience = alphaBoard && body.action === "daniel_approve";
++    const note = withExperience ? danielInput(body.experience) : null;
++    const prior = await env.BLOG_DB.prepare("SELECT work_item_id,event_type,actor_id FROM content_audit_events WHERE request_id=?").bind(requestId).first();
+     if (prior) {
+       if (prior.work_item_id !== Number(id)) return errorResponse("IDEMPOTENCY_KEY_CONFLICT", "Idempotency key belongs to a different work item", null, 409);
++      if (alphaBoard && (withExperience || prior.event_type === "daniel_approve") &&
++          (!note || prior.event_type !== body.action || prior.actor_id !== auth.email ||
++           !await matchDanielReplay(env.BLOG_DB,requestId,note,body.expected_version))) {
++        return errorResponse("IDEMPOTENCY_KEY_CONFLICT","Permintaan ini sudah digunakan untuk keputusan yang berbeda.",null,409);
++      }
+       const item2 = await env.BLOG_DB.prepare(`${ITEM_SELECT} WHERE w.id=?`).bind(prior.work_item_id).first();
+       return successResponse({ item: item2, card: item2 ? card(item2) : null, idempotency_key: requestId, idempotent_replay: true }, { freshness: "fresh", last_success_at: item2?.updated_at ?? null });
+     }
+@@ -5768,9 +5776,11 @@
+       if (body.from_stage !== currentColumn || body.to_stage !== targetColumn) return errorResponse("INVALID_TRANSITION", "UI stage projection does not match the server transition", null, 422);
+       body = { ...body, from_stage: item.stage, to_stage: internalTarget };
+     }
++    if (note) body.evidence_refs = [...new Set([...(Array.isArray(body.evidence_refs) ? body.evidence_refs : []), "daniel_experience:" + requestId])];
+     const validation = validateTransitionRequest(item, body);
+     if (!validation.ok) return errorResponse(validation.code, validation.message, validation.blocking_checks ? { blocking_checks: validation.blocking_checks } : null, validation.code === "VERSION_CONFLICT" ? 409 : 422);
+     const evidence = JSON.stringify(validation.evidenceRefs ?? []);
++    if (note) before = await recordDanielExperience(env.BLOG_DB,item,note,auth.email,requestId,mediaPostHash);
+     const statements = [...before];
+     const def = TRANSITIONS[validation.action];
+     if (def.gateKey) statements.push(env.BLOG_DB.prepare(`INSERT INTO content_gate_results (work_item_id,gate_key,result,reason,artifact_hash,evidence_json,actor_type,actor_id,validator_version) VALUES (?,?,?,?,?,?, 'user',?,'content-board-v1')`).bind(item.id, def.gateKey, validation.action === "daniel_reject" ? "fail" : "pass", validation.reason, artifactHash(item, def.gateKey), evidence, auth.email));
+@@ -5789,6 +5799,9 @@
+     return successResponse({ item: updated, card: card(updated), idempotency_key: requestId, idempotent_replay: false, allowed_actions: allowed, action_descriptors: actionDescriptors(updated, allowed) }, { freshness: "fresh", last_success_at: updated?.updated_at ?? null });
+   } catch (e) {
+     const message = e.message || "Transition failed";
++    if (e instanceof ActionError) return errorResponse(e.status === 409 ? "VERSION_CONFLICT" : "DANIEL_EXPERIENCE_REQUIRED",message,null,e.status);
++    if (message.includes("DANIEL_EXPERIENCE_REQUIRED")) return errorResponse("GATE_BLOCKED","Simpan sudut pandang Daniel untuk versi draf ini.",null,422);
++    if (message.includes("DANIEL_EXPERIENCE_SOURCE_CHANGED")) return errorResponse("GATE_BLOCKED","Draf sudah berubah. Periksa kembali sudut pandang Daniel.",null,422);
+     if (/UNIQUE|VERSION|INVALID_TRANSITION/.test(message) || (before.length && /CHECK constraint/i.test(message))) return errorResponse("VERSION_CONFLICT", "The item changed or the transition was already processed", null, 409);
+     if (/MEDIA_PACKAGE_|GATE_PREREQUISITE|PUBLISH_REQUIRES|LIVE_EDIT_REQUIRES/.test(message)) return errorResponse("GATE_BLOCKED", message, { blocking_checks: [message] }, 422);
+     return errorResponse("BLOG_DB_ERROR", message, null, 500);

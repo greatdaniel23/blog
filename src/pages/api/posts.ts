@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { requireMcpToken } from '@/lib/mcp-auth';
+import { blogAuthorName } from '@/lib/blog-author';
 
 export const prerender = false;
 
@@ -49,11 +50,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
         // when omitted, fall through to the column DEFAULT CURRENT_TIMESTAMP
         // by binding null (so the publish date stays the row-insert time).
         const hasPubDate = pub_date !== undefined && pub_date !== null && pub_date !== '';
+        const byline = blogAuthorName(null, author);
 
         const result = await db.prepare(`
-      INSERT INTO posts (slug, title, description, content, hero_image, author, is_published, pub_date)
-      VALUES (?, ?, ?, ?, ?, ?, 0, COALESCE(?, CURRENT_TIMESTAMP))
-    `).bind(slug, title, description ?? null, content, hero_image, author || 'Hotel Editorial Team', hasPubDate ? pub_date : null).run();
+      INSERT INTO posts (slug, title, description, content, hero_image, author, author_id, is_published, pub_date)
+      VALUES (?, ?, ?, ?, ?, ?, (SELECT MIN(id) FROM authors WHERE name=? COLLATE NOCASE), 0, COALESCE(?, CURRENT_TIMESTAMP))
+    `).bind(slug, title, description ?? null, content, hero_image, byline, byline, hasPubDate ? pub_date : null).run();
 
         return new Response(JSON.stringify({
             success: true,

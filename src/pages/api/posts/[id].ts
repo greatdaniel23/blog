@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { requireMcpToken } from '@/lib/mcp-auth';
+import { blogAuthorName } from '@/lib/blog-author';
 
 export const prerender = false;
 
@@ -57,14 +58,17 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
         //                      never silently resetting it to now.
         // updated_at always moves.
         const hasPubDate = pub_date !== undefined && pub_date !== null && pub_date !== '';
+        const byline = author == null ? null : blogAuthorName(null, author);
 
         await db.prepare(`
       UPDATE posts
       SET title = ?, slug = ?, description = ?, content = ?,
-          hero_image = ?, author = ?, is_published = ?,
+          hero_image = ?, author = COALESCE(?, author),
+          author_id = CASE WHEN ? IS NULL THEN author_id ELSE (SELECT MIN(id) FROM authors WHERE name=? COLLATE NOCASE) END,
+          is_published = ?,
           pub_date = COALESCE(?, pub_date), updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).bind(title, slug, description, content, hero_image, author, is_published ? 1 : 0, hasPubDate ? pub_date : null, id).run();
+    `).bind(title, slug, description, content, hero_image, byline, byline, byline, is_published ? 1 : 0, hasPubDate ? pub_date : null, id).run();
 
         return new Response(JSON.stringify({ success: true }), {
             status: 200,

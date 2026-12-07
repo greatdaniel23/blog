@@ -7,7 +7,7 @@ const pendingSQL = `SELECT request_id,status FROM blog_operational_requests WHER
 const revisionSQL = `SELECT id FROM content_work_items WHERE revision_of_item_id=? AND cycle_kind='revision'
   AND stage='REVISION_BUILDING' ORDER BY id LIMIT 1`;
 
-class ActionError extends Error {
+export class ActionError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 function requireThat(condition, status, message) {
@@ -100,7 +100,38 @@ function report(row) {
   }
   return {action:row.action,status,problem:row.problem,evidence,revision_id:row.revision_id,target_id:row.target_id};
 }
-async function view(db,item,permissions) {
+const experienceFields = 'point_of_view_id,point_of_view_en,source_hash,source_version';
+function experienceText(value, optional = false) {
+  if (optional && (value == null || value === '')) return null;
+  requireThat(typeof value === 'string',422,'Tuliskan pengalaman Daniel sebelum melanjutkan.');
+  const normalized=value.replace(/\r\n?/g,'\n').trim();
+  if (optional && !normalized) return null;
+  requireThat(normalized && [...normalized].length<=4000 && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(normalized),422,
+    'Isi sudut pandang Daniel dengan 1–4.000 karakter teks.');
+  return normalized;
+}
+export function danielInput(value) {
+  const id=experienceText(value?.text_id), en=experienceText(value?.text_en,true);
+  requireThat(typeof value?.source_hash==='string' && /^[a-f0-9]{64}$/u.test(value.source_hash),409,conflict);
+  return {id,en,hash:value.source_hash};
+}
+export async function matchDanielReplay(db,requestId,note,version) {
+  const e=await db.prepare('SELECT '+experienceFields+' FROM content_daniel_experiences WHERE request_id=?').bind(requestId).first();
+  return !!e && e.point_of_view_id===note.id && e.point_of_view_en===note.en && e.source_hash===note.hash && e.source_version===version;
+}
+async function reviewedSource(db,item,hashPost) {
+  if (!item.id_post_id || !item.id_content_hash) return null;
+  const p=await db.prepare("SELECT * FROM posts WHERE id=? AND is_published=0 AND COALESCE(language,'id')='id'").bind(item.id_post_id).first();
+  return p && await hashPost(p)===item.id_content_hash ? p : null;
+}
+export async function recordDanielExperience(db,item,note,actor,key,hashPost) {
+  const post=await reviewedSource(db,item,hashPost);
+  requireThat(post && item.id_content_hash===note.hash,409,'Draf Indonesia berubah sejak diperiksa. Muat ulang kartu dan periksa versi terbarunya.');
+  return [samePost(db,post),db.prepare(`INSERT INTO content_daniel_experiences
+    (work_item_id,source_version,source_post_id,source_hash,point_of_view_id,point_of_view_en,recorded_by,request_id)
+    VALUES(?,?,?,?,?,?,?,?)`).bind(item.id,item.version,post.id,note.hash,note.id,note.en,actor,key)];
+}
+async function view(db,item,permissions,hashPost) {
   const latest = await db.prepare(resolutionSelect+" WHERE a.work_item_id=? AND (r.request_id IS NOT NULL OR (a.action='consolidate' AND a.revision_id IS NOT NULL)) ORDER BY a.rowid DESC LIMIT 1").bind(item.id).first();
   const data={id:item.id,version:item.version,stage:item.stage,resume_stage:item.resume_stage,reason:item.blocker_reason,
     can_fix:false,can_discard:false,resolution:report(latest)};
@@ -112,6 +143,17 @@ async function view(db,item,permissions) {
     JOIN content_work_items w ON w.id=a.target_id JOIN posts p ON p.id=w.id_post_id WHERE a.revision_id=?
     AND (r.status IS NULL OR r.status='awaiting_revision') ORDER BY a.rowid`).bind(item.id).all();
   data.briefs=briefs.results;
+  if (item.stage==='DANIEL_REVIEW') {
+    const canApprove=permissions.includes('approve:editorial');
+    const draft=canApprove ? await reviewedSource(db,item,hashPost) : null;
+    data.experience={can_record:!!draft,source_hash:item.id_content_hash,
+      draft:draft ? {title:draft.title,content:draft.content} : null,
+      message:!canApprove ? 'Menunggu sudut pandang Daniel dari peninjau editorial.' :
+        !draft ? 'Draf Indonesia belum cocok dengan versi yang lolos pemeriksaan. Kembalikan untuk revisi.' : null};
+  } else if (['TWIN_BUILDING','TWIN_QC','READY_TO_PUBLISH','PUBLISHED','MEASURING'].includes(item.stage)) {
+    const saved=await db.prepare('SELECT point_of_view_id,point_of_view_en FROM content_daniel_experiences WHERE work_item_id=? AND source_hash=? ORDER BY source_version DESC LIMIT 1').bind(item.id,item.id_content_hash).first();
+    if (saved) data.experience={saved};
+  }
   if (item.stage !== 'BLOCKED') return data;
   const plan=await repairPlan(db,item);
   data.mode=plan.mode;
@@ -272,7 +314,7 @@ export async function handleBoardActions(request,env,id,hooks) {
     if (!read.authorized) return read.response;
     const item=await db.prepare('SELECT * FROM content_work_items WHERE id=?').bind(id).first();
     requireThat(item,404,'Kartu tidak ditemukan.');
-    if (get) return reply(await view(db,item,hooks.permissions(request,env).permissions));
+    if (get) return reply(await view(db,item,hooks.permissions(request,env).permissions,hooks.hashPost));
     const origin=request.headers.get('Origin');
     requireThat((!origin||origin===new URL(request.url).origin) && request.headers.get('Content-Type')?.split(';')[0].trim()==='application/json',403,'Permintaan tidak valid.');
     const raw=await request.text();

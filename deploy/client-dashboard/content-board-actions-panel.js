@@ -6,6 +6,7 @@ sheet.textContent = `
   .cb-hold label{display:grid;gap:.3rem;margin:.65rem 0;font-size:.875rem;font-weight:600}
   .cb-hold :is(textarea,input){width:100%;min-width:0;box-sizing:border-box;border:1px solid #94a3b8;border-radius:.35rem;padding:.45rem;font:inherit;color:inherit;background:transparent}
   .cb-hold textarea{min-height:3rem;resize:vertical}.cb-hold fieldset{min-width:0;margin:.65rem 0;padding:.65rem;border:1px solid #94a3b8;border-radius:.35rem}
+  .cb-hold .experience-text{white-space:pre-wrap}.cb-hold .experience-draft{max-height:18rem;overflow:auto;margin-top:.5rem}
   .cb-row,.cb-shortcuts{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
   .cb-shortcuts{margin:-.2rem 0 .55rem;padding-inline:.3rem}
   :is(.cb-hold,.cb-shortcuts,.cb-notice) button{border:1px solid #94a3b8;border-radius:.35rem;background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:.85rem;padding:.4rem .7rem}
@@ -96,6 +97,41 @@ function resultText(r) {
   if (r.status==='unverified_brief') return 'Brief revisi tercatat di '+sid(r.revision_id)+'. Penyelesaian temuan ini belum diverifikasi.';
   return 'Perbaikan masuk antrean. Hasil pemeriksaan akan tampil di kartu ini.';
 }
+function showExperience(v,e) {
+  v.panel.append(node('h3','Daniel Experience'));
+  if (e.saved) {
+    v.panel.append(node('p',e.saved.point_of_view_id,{className:'experience-text',lang:'id'}));
+    if (e.saved.point_of_view_en) v.panel.append(node('p',e.saved.point_of_view_en,{className:'experience-text',lang:'en'}));
+    return;
+  }
+  if (!e.can_record) { v.panel.append(node('p',e.message)); return; }
+  const draft=node('details');
+  draft.append(node('summary','Baca draf Indonesia'),node('strong',e.draft.title),node('p',e.draft.content,{className:'experience-text experience-draft',lang:'id'}));
+  const form=node('form');
+  const id=node('textarea',null,{rows:5,required:true,maxLength:4000,lang:'id',value:v.noteID||''});
+  const en=node('textarea',null,{rows:3,maxLength:4000,lang:'en',value:v.noteEN||''});
+  const submit=node('button','Simpan POV dan lanjutkan',{type:'submit'});
+  submit.dataset.tone='primary';
+  const sync=()=>{v.noteID=id.value;v.noteEN=en.value;submit.disabled=!id.value.trim()||v.sending;};
+  form.append(label('Sudut pandang Daniel',id),label('Terjemahan Inggris yang sudah diperiksa (opsional)',en),submit);
+  v.panel.append(node('p','Tuliskan pengamatan, keputusan, atau pelajaran yang relevan dengan draf ini. Gunakan kata-kata Daniel atau catatan yang sudah ia konfirmasi. Catatan ini akan tampil saat artikel terbit.'),draft,form);
+  v.form=form;
+  form.addEventListener('input',sync);sync();
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if (!currentView(v)||v.sending||!id.value.trim()||!form.reportValidity()) return;
+    const body=JSON.stringify({action:'daniel_approve',from_stage:'DANIEL_REVIEW',to_stage:'TWIN_BUILDING',
+      expected_version:v.data.version,experience:{source_hash:e.source_hash,text_id:id.value.trim(),text_en:en.value.trim()}});
+    if (v.lastJSON!==body) { v.key=crypto.randomUUID();v.lastJSON=body; }
+    v.sending=true;id.readOnly=en.readOnly=true;sync();
+    try {
+      const response=await api('/api/website/content-board/'+v.id+'/transitions',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':v.key},body});
+      if (!response.data?.item || (response.data.item.stage==='DANIEL_REVIEW' && !response.data.idempotent_replay)) throw new Error('Tahap terbaru belum terkonfirmasi. Muat ulang kartu.');
+      if (currentView(v)) refreshBoard(v,'Sudut pandang Daniel tersimpan. Kartu '+sid(v.id)+' sudah melewati Daniel Experience.');
+    } catch(error) { if (currentView(v)) feedback(v,error.message,error.status===409); }
+    finally {v.sending=false;id.readOnly=en.readOnly=false;sync();}
+  });
+}
 async function load(v,poll=false) {
   if (!currentView(v)) return;
   const generation=++v.generation;
@@ -109,7 +145,8 @@ async function load(v,poll=false) {
     v.data=data; v.form=null;
     v.panel.replaceChildren();
     v.panel.toggleAttribute('data-blocked',data.stage==='BLOCKED');
-    v.panel.hidden=data.stage!=='BLOCKED' && !data.briefs?.length && !data.resolution;
+    v.panel.hidden=data.stage!=='BLOCKED' && !data.briefs?.length && !data.resolution && !data.experience;
+    if (data.experience) showExperience(v,data.experience);
     if (data.briefs?.length) {
       v.panel.append(node('h3','Revisi artikel utama'));
       const t=data.briefs[0];
@@ -223,9 +260,30 @@ async function openForm(v,action) {
     void send(v,body);
   });
 }
+function experienceLabels(shell) {
+  const column=shell.querySelector('[aria-labelledby="column-daniel_approval"]');
+  const mini=shell.querySelector('.stage-minimap button[title*="Daniel Approval"]');
+  const rename=text=>text.replace('Daniel Approval','Daniel Experience');
+  const renameAttribute=(el,attr)=>{const old=el?.getAttribute(attr);if(old?.includes('Daniel Approval'))el.setAttribute(attr,rename(old));};
+  const renameText=el=>{if(el?.textContent.includes('Daniel Approval'))el.textContent=rename(el.textContent);};
+  renameAttribute(mini,'title');renameText(mini?.querySelector('span:nth-child(2)'));
+  renameText(column?.querySelector('h2'));
+  renameText(shell.querySelector('option[value="daniel_approval"]'));
+  const empty=column?.querySelector('.kanban-empty span');
+  if (empty?.textContent==='ATELIER-passed drafts wait for an explicit decision.') empty.textContent='Draf yang lolos ATELIER menunggu sudut pandang Daniel.';
+  else renameText(empty);
+  const filter=column?.querySelector('.column-quick-filter input');
+  renameAttribute(filter,'aria-label');renameAttribute(filter,'placeholder');
+  for (const card of column?.querySelectorAll('button[aria-label*="Daniel Approval"]')||[]) renameAttribute(card,'aria-label');
+  for (const fact of column?.querySelectorAll('.kanban-card-fact')||[]) if (fact.textContent==='Awaiting decision') fact.textContent='Menunggu sudut pandang Daniel';
+  for (const field of shell.querySelectorAll('.inspector-sections dd')) if (field.textContent==='Daniel Approval') renameText(field);
+  const approve=shell.querySelector('.inspector-footer option[value="daniel_approve"]');
+  if (approve) {approve.hidden=true;approve.disabled=true;}
+}
 function scan() {
   const shell = document.querySelector('.content-board-shell');
   if (!shell) { if (current) clearTimeout(current.timer); current = null; shortcut = null; return; }
+  experienceLabels(shell);
   for (const el of shell.querySelectorAll('.cb-shortcuts')) {
     const card = el.previousElementSibling;
     if (!card?.matches('button.kanban-card:has(.attention-blocked)') || cardsId(card) !== Number(el.dataset.id)) el.remove();
