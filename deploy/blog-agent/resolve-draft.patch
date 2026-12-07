@@ -1,0 +1,95 @@
+--- a/candidate.js
++++ b/candidate.js
+@@ -1,2 +1,3 @@
++import { resolveDraft } from "./resolve-draft.mjs";
+ // Quotation references are derived from the stored reader text and fetched sources.
+ function quoteEntries(text, prefix) {
+@@ -2650,21 +2651,40 @@
+   if (!pillar.pillar || !pillar.config || post.pillar_id !== item.pillar_id) throw new GenerationHold("RECHECK_PILLAR_REQUIRED");
+   const rules = JSON.parse(pillar.config.content_rules || "{}");
+-  const faq = post.faq ? JSON.parse(post.faq) : void 0;
+   const hero = await env2.DB.prepare("SELECT r2_key FROM hero_images WHERE public_url=? LIMIT 1").bind(post.hero_image).first();
+   const storedDate = String(post.pub_date ?? "").slice(0, 10);
+   if (!/^\d{4}-\d{2}-\d{2}$/.test(storedDate)) throw new GenerationHold("RECHECK_STORED_DATE_INVALID");
+-  const schema = normalizeDraftSchema({}, faq, post.title, storedDate);
+-  const content = String(post.content).replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, level, text) => "\n" + "#".repeat(Number(level)) + " " + text.replace(/<[^>]+>/g, "") + "\n").replace(/<\/(?:p|li|div|section|tr)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+-  const result = await runGates(
+-    env2,
+-    content,
+-    schema,
+-    faq,
+-    post.hero_image,
+-    hero?.r2_key ?? null,
+-    rules,
+-    { title: post.title, language: "id", pillarId: item.pillar_id, excludeSlug: post.slug },
+-    { slug: post.slug, title: post.title, primaryQuery: item.primary_query, sourcesProvided: (pillar.pillar.evidence_sources?.length ?? 0) > 0, excludePostId: post.id, storedDate, storedContent: post.content }
+-  );
++  const resolution = request.request_id.startsWith('board:') && await env2.DB.prepare(
++    "SELECT * FROM content_board_resolutions WHERE request_id=? AND status='pending'"
++  ).bind(request.request_id).first();
++  const check = async (post) => {
++    const faq = post.faq ? JSON.parse(post.faq) : void 0;
++    const schema = normalizeDraftSchema({}, faq, post.title, storedDate);
++    const content = String(post.content).replace(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi, (_, level, text) => "\n" + "#".repeat(Number(level)) + " " + text.replace(/<[^>]+>/g, "") + "\n").replace(/<\/(?:p|li|div|section|tr)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
++    const checked = await runGates(
++      env2,
++      content,
++      schema,
++      faq,
++      post.hero_image,
++      hero?.r2_key ?? null,
++      rules,
++      { title: post.title, language: "id", pillarId: item.pillar_id, excludeSlug: post.slug },
++      { slug: post.slug, title: post.title, primaryQuery: item.primary_query, sourcesProvided: (pillar.pillar.evidence_sources?.length ?? 0) > 0, excludePostId: post.id, storedDate, storedContent: post.content }
++    );
++    // Re-run the recorded cause even if a pillar's optional checks changed since the hold.
++    if (resolution) {
++      const required = [];
++      if (/Numeric-source/i.test(resolution.problem)) required.push(gateNumericSource(content));
++      if (/FAQ/i.test(resolution.problem)) required.push(gateFAQ(faq));
++      for (const gate of required) if (!gate.pass && !checked.failures.some(f=>f.message===gate.message)) checked.failures.push(gate);
++      checked.pass = checked.failures.length === 0;
++    }
++    return checked;
++  };
++  const initial = await check(post);
++  const attempt = resolution && await resolveDraft({env:env2,post,initial,check,numericGate:gateNumericSource,input:JSON.parse(resolution.input_json || '{}')});
++  const result = attempt ? attempt.result : initial;
++  const accepted = attempt?.post || post;
++  const acceptedHash = attempt && result.pass ? await postFingerprint(accepted) : request.expected_hash;
+   const reason = result.pass ? "Stored draft passed canonical automated QC" : result.failures.map((f) => f.message).filter(Boolean).join("; ");
+   const evidence = JSON.stringify([`posts:${post.id}`, `blog_operational_requests:${request.request_id}`]);
+@@ -2673,10 +2693,29 @@
+     assertSql(env2.DB, `EXISTS(SELECT 1 FROM content_work_items WHERE id=? AND stage='BLOCKED' AND resume_stage='AUTOMATED_QC' AND version=? AND id_post_id=? AND id_content_hash=? AND source_ref=?)`, [item.id, item.version, post.id, request.expected_hash, item.source_ref]),
+     assertSql(env2.DB, `EXISTS(SELECT 1 FROM posts WHERE id=? AND is_published=0 AND language='id' AND title IS ? AND description IS ? AND content IS ? AND faq IS ? AND howto_steps IS ? AND hero_alt IS ? AND hero_image IS ? AND slug=? AND pillar_id IS ? AND pub_date IS ?)`, [post.id, post.title, post.description, post.content, post.faq, post.howto_steps, post.hero_alt, post.hero_image, post.slug, post.pillar_id, post.pub_date]),
+-    env2.DB.prepare(`UPDATE content_work_items SET stage='AUTOMATED_QC',version=version+1,last_action='unblock',last_actor_type='service',last_actor_id='blog-agent',last_reason='Explicit hash-bound stored-draft QC replay',last_evidence_refs=?,last_request_id=?,blocker_code=NULL,blocker_reason=NULL,updated_at=datetime('now') WHERE id=?`).bind(evidence, `recheck:${request.request_id}:unblock`, item.id),
+-    env2.DB.prepare(`INSERT INTO content_gate_results(work_item_id,gate_key,result,reason,artifact_hash,evidence_json,actor_type,actor_id,validator_version) VALUES(?,'automated_qc',?,?,?,?,'service','blog-agent','blog-agent-qc-recheck-v1')`).bind(item.id, result.pass ? "pass" : "fail", reason, request.expected_hash, JSON.stringify({ failures: result.failures, schema_projection: "stored-post-title-date-faq", stored_date: storedDate, request_id: request.request_id })),
+-    env2.DB.prepare(`UPDATE content_work_items SET stage=?,resume_stage='AUTOMATED_QC',version=version+1,last_action=?,last_actor_type='service',last_actor_id='blog-agent',last_reason=?,last_evidence_refs=?,last_request_id=?,blocker_code=?,blocker_reason=?,updated_at=datetime('now') WHERE id=?`).bind(result.pass ? "HERALD_REVIEW" : "BLOCKED", result.pass ? "request_herald_review" : "block", reason, evidence, `recheck:${request.request_id}:result`, result.pass ? null : "BLOG_AGENT_GATE_FAILED", result.pass ? null : reason, item.id)
+   ];
++  if (attempt) {
++    statements.push(
++      assertSql(env2.DB, "EXISTS(SELECT 1 FROM content_board_resolutions WHERE request_id=? AND status='pending') AND NOT EXISTS(SELECT 1 FROM content_work_items WHERE id<>? AND (id_post_id=? OR en_post_id=?))",[request.request_id,item.id,post.id,post.id]),
++      env2.DB.prepare("UPDATE content_board_resolutions SET status=?,evidence_json=?,updated_at=datetime('now') WHERE request_id=?").bind(
++        result.pass?'verified':'needs_input',JSON.stringify({...attempt.evidence,artifact_hash:acceptedHash,gate:'automated_qc',stage:result.pass?'HERALD_REVIEW':'BLOCKED'}),request.request_id)
++    );
++    if (!result.pass) {
++      statements.push(env2.DB.prepare(`INSERT INTO content_gate_results(work_item_id,gate_key,result,reason,artifact_hash,evidence_json,actor_type,actor_id,validator_version)
++        VALUES(?,'automated_qc','fail',?,?,?,'service','blog-agent','blog-agent-resolution-v1')`)
++        .bind(item.id,initial.failures.map(f=>f.message).join('; '),request.expected_hash,JSON.stringify({failures:initial.failures,request_id:request.request_id})));
++      await env2.DB.batch(statements);
++      return {outcome:'resolution_needs_input',workItemId:item.id,stage:'BLOCKED',failures:initial.failures};
++    }
++    if (acceptedHash !== request.expected_hash) {
++      statements.push(env2.DB.prepare("UPDATE posts SET content=?,faq=?,updated_at=datetime('now') WHERE id=?").bind(accepted.content,accepted.faq,post.id));
++    }
++  }
++  statements.push(
++    env2.DB.prepare(`UPDATE content_work_items SET stage='AUTOMATED_QC',id_content_hash=?,version=version+1,last_action='unblock',last_actor_type='service',last_actor_id='blog-agent',last_reason='Explicit hash-bound stored-draft QC replay',last_evidence_refs=?,last_request_id=?,blocker_code=NULL,blocker_reason=NULL,updated_at=datetime('now') WHERE id=?`).bind(acceptedHash, evidence, `recheck:${request.request_id}:unblock`, item.id),
++    env2.DB.prepare(`INSERT INTO content_gate_results(work_item_id,gate_key,result,reason,artifact_hash,evidence_json,actor_type,actor_id,validator_version) VALUES(?,'automated_qc',?,?,?,?,'service','blog-agent','blog-agent-qc-recheck-v1')`).bind(item.id, result.pass ? "pass" : "fail", reason, acceptedHash, JSON.stringify({ failures: result.failures, schema_projection: "stored-post-title-date-faq", stored_date: storedDate, request_id: request.request_id })),
++    env2.DB.prepare(`UPDATE content_work_items SET stage=?,resume_stage='AUTOMATED_QC',version=version+1,last_action=?,last_actor_type='service',last_actor_id='blog-agent',last_reason=?,last_evidence_refs=?,last_request_id=?,blocker_code=?,blocker_reason=?,updated_at=datetime('now') WHERE id=?`).bind(result.pass ? "HERALD_REVIEW" : "BLOCKED", result.pass ? "request_herald_review" : "block", reason, evidence, `recheck:${request.request_id}:result`, result.pass ? null : "BLOG_AGENT_GATE_FAILED", result.pass ? null : reason, item.id)
++  );
+   await env2.DB.batch(statements);
+-  return { outcome: result.pass ? "qc_recheck_pass" : "qc_recheck_blocked", workItemId: item.id, postId: post.id, artifactHash: request.expected_hash, stage: result.pass ? "HERALD_REVIEW" : "BLOCKED", failures: result.failures };
++  return { outcome: result.pass ? "qc_recheck_pass" : "qc_recheck_blocked", workItemId: item.id, postId: post.id, artifactHash: acceptedHash, stage: result.pass ? "HERALD_REVIEW" : "BLOCKED", failures: result.failures };
+ }
+ __name(recheckStoredDraft, "recheckStoredDraft");

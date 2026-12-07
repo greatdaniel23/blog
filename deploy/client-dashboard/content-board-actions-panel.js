@@ -50,18 +50,20 @@ function label(text, field) {
 }
 let current, shortcut;
 function currentView(v) { return current === v && v.panel.isConnected; }
-function notice(shell, message) {
+function notice(shell, message, result) {
   if (!shell?.isConnected) return;
   shell.querySelector('.cb-notice')?.remove();
   const box = node('div',null,{className:'cb-notice'});
   const status = node('span',message);
   status.setAttribute('role','status');
-  box.append(status,button('Tutup',() => box.remove()));
+  box.append(status);
+  if (result) addProof(box,result);
+  box.append(button('Tutup',() => box.remove()));
   shell.querySelector('.content-board-heading')?.after(box);
 }
-function refreshBoard(v, text) {
+function refreshBoard(v, text, result) {
   const shell = v.panel.closest('.content-board-shell');
-  notice(shell,text);
+  notice(shell,text,result);
   v.panel.closest('.board-inspector')?.querySelector('[aria-label="Close inspector"]')?.click();
   shell?.querySelector('.content-board-heading button')?.click();
 }
@@ -72,198 +74,153 @@ function feedback(v, message, reload=false) {
   if (reload) el.append(' ',button('Muat ulang kartu',() => load(v)));
   v.panel.append(el);
 }
-async function load(v, poll=false) {
+function addProof(host,result) {
+  const e=result.evidence || {};
+  const proof=node('details');
+  proof.append(node('summary','Lihat bukti pemeriksaan'));
+  if (e.slug) proof.append(node('a','Artikel utama '+sid(result.target_id),{href:'https://alphadigitalagency.id/blog/'+encodeURIComponent(e.slug),target:'_blank',rel:'noopener noreferrer'}));
+  for (const m of e.matches || []) proof.append(node('p',m.need),node('blockquote',m.target));
+  if (e.before?.length) proof.append(node('p','Temuan awal · '+e.before.join(' · ')));
+  if (e.unsourced_before!==undefined) proof.append(node('p','Klaim angka tanpa sumber · '+e.unsourced_before+' → '+e.unsourced_after));
+  for (const text of e.applied || []) proof.append(node('p',text));
+  if (e.gate) proof.append(node('p','Pemeriksaan · '+e.gate+(result.status==='verified'?' · lulus':'')));
+  for (const g of e.gates || []) proof.append(node('p',g.gate+' · bukti #'+g.id));
+  if (proof.childNodes.length>1) host.append(proof);
+}
+function resultText(r) {
+  if (r.action==='discard') return 'Kartu dibuang dari papan. Riwayatnya tersimpan.';
+  if (r.status==='verified') return r.evidence.summary || 'Temuan teratasi. Draf lulus QC dan diteruskan ke HERALD Review.';
+  if (r.status==='awaiting_revision') return 'Belum selesai. Kartu menunggu revisi artikel utama di '+sid(r.revision_id)+'.';
+  if (r.status==='needs_input') return r.evidence.next || r.evidence.summary || 'Pemeriksaan masih menemukan masalah.';
+  if (r.status==='cancelled') return 'Permintaan perbaikan dibatalkan.';
+  if (r.status==='unverified_brief') return 'Brief revisi tercatat di '+sid(r.revision_id)+'. Penyelesaian temuan ini belum diverifikasi.';
+  return 'Perbaikan masuk antrean. Hasil pemeriksaan akan tampil di kartu ini.';
+}
+async function load(v,poll=false) {
   if (!currentView(v)) return;
-  const generation = ++v.generation;
+  const generation=++v.generation;
   try {
-    const data = await api(url(v.id));
-    if (!currentView(v) || generation !== v.generation) return;
-    if (poll && (data.stage !== 'BLOCKED' || data.version !== v.data.version)) {
-      refreshBoard(v,data.stage === 'BLOCKED' ? 'QC selesai. Buka kartu untuk melihat temuan terbaru.' : 'QC selesai. Kartu kini berada di ' + data.stage + '.');
+    const data=await api(url(v.id));
+    if (!currentView(v) || generation!==v.generation) return;
+    if (poll && data.stage!=='BLOCKED' && data.resolution?.status==='verified') {
+      refreshBoard(v,resultText(data.resolution),data.resolution);
       return;
     }
-    v.data = data;
-    v.form = null;
+    v.data=data; v.form=null;
     v.panel.replaceChildren();
-    v.panel.toggleAttribute('data-blocked',data.stage === 'BLOCKED');
-    v.panel.hidden = data.stage !== 'BLOCKED' && !data.briefs?.length;
+    v.panel.toggleAttribute('data-blocked',data.stage==='BLOCKED');
+    v.panel.hidden=data.stage!=='BLOCKED' && !data.briefs?.length && !data.resolution;
     if (data.briefs?.length) {
-      v.panel.append(node('h3','Brief revisi'));
-      const t = data.briefs[0];
-      v.panel.append(node('a',sid(t.target_id) + ' · ' + t.title,{href:'https://alphadigitalagency.id/blog/' + encodeURIComponent(t.slug),target:'_blank',rel:'noopener noreferrer'}));
-      const list = node('ul');
-      for (const entry of data.briefs) list.append(node('li',sid(entry.work_item_id) + ' — ' + entry.reason));
+      v.panel.append(node('h3','Revisi artikel utama'));
+      const t=data.briefs[0];
+      v.panel.append(node('a',sid(t.target_id)+' · '+t.title,{href:'https://alphadigitalagency.id/blog/'+encodeURIComponent(t.slug),target:'_blank',rel:'noopener noreferrer'}));
+      const list=node('ul');
+      for (const b of data.briefs) {
+        const state=b.status==='verified'?'Terverifikasi pada artikel utama':b.status==='awaiting_revision'?'Menunggu revisi terverifikasi':'Brief lama, penyelesaian belum diverifikasi';
+        list.append(node('li',sid(b.work_item_id)+' — '+b.reason+' · '+state));
+      }
       v.panel.append(list);
     }
-    if (data.stage !== 'BLOCKED') return;
-    v.panel.append(node('h3','Tindakan untuk kartu terhenti'),node('p',data.reason || 'Tahap ini memerlukan pemeriksaan.'));
+    if (data.stage==='BLOCKED') {
+      v.panel.append(node('h3','Masalah yang menghentikan kartu'),node('p',data.reason || 'Menunggu verifikasi tahap editorial.'));
+      if (data.criteria) v.panel.append(node('p','Syarat selesai · '+data.criteria));
+    }
+    const r=data.resolution;
+    if (r) {
+      const message=node('p',resultText(r)); message.setAttribute('role','status'); v.panel.append(message);
+      for (const g of r.evidence.gaps || []) v.panel.append(node('p',g));
+      if (r.status==='needs_input' && r.evidence.trial?.length) v.panel.append(node('p','Masih gagal saat diuji · '+r.evidence.trial.join(' · ')));
+      addProof(v.panel,r);
+    }
+    if (data.stage!=='BLOCKED') return;
     if (data.message) v.panel.append(node('p',data.message));
-    const actions = node('div',null,{className:'cb-row'});
-    const repair = button('Perbaiki',() => openForm(v,'repair'),'primary');
-    const discard = button('Buang',() => openForm(v,'discard'));
-    repair.disabled = !data.can_fix || data.pending;
-    discard.disabled = !data.can_discard;
-    actions.append(repair,discard);
-    v.panel.append(actions);
-    if (!data.can_fix && !data.can_discard && data.mode !== 'held') v.panel.append(node('p','Akun ini hanya dapat melihat tindakan pada kartu ini.'));
-    if (data.pending) {
-      const p = node('p','Draf menunggu pemeriksaan ulang oleh blog-agent.');
-      p.setAttribute('role','status');
-      v.panel.append(p);
-      clearTimeout(v.timer);
-      v.timer = setTimeout(() => { if (currentView(v) && !v.form) void load(v,true); },15000);
+    if (data.pending && !r) v.panel.append(node('p','Menunggu hasil QC yang sedang berjalan.'));
+    const actions=node('div',null,{className:'cb-row'});
+    const repair=button('Perbaiki',()=>openForm(v,'repair'),'primary');
+    const discard=button('Buang',()=>openForm(v,'discard'));
+    repair.disabled=!data.can_fix||data.pending; discard.disabled=!data.can_discard;
+    actions.append(repair,discard); v.panel.append(actions);
+    if (!data.can_fix && !data.can_discard && data.mode!=='held') v.panel.append(node('p','Akun ini hanya dapat melihat tindakan pada kartu ini.'));
+    clearTimeout(v.timer);
+    if (data.pending) v.timer=setTimeout(()=>{if(currentView(v)&&!v.form)void load(v,true);},10000);
+    if (shortcut?.id===v.id) { const which=shortcut.action;shortcut=null;(which==='repair'?repair:discard).click(); }
+  } catch(error) { if(currentView(v)){v.panel.hidden=false;feedback(v,error.message,true);} }
+}
+async function send(v,body) {
+  if (!currentView(v)||v.sending) return;
+  const json=JSON.stringify(body);
+  if (json!==v.lastJSON) {v.key=crypto.randomUUID();v.lastJSON=json;}
+  v.sending=true;
+  const controls=[...v.panel.querySelectorAll('button')];
+  const disabled=controls.map(b=>b.disabled);
+  controls.forEach(b=>{b.disabled=true;});
+  const working=node('p',body.action==='discard'?'Mengarsipkan kartu…':v.data.target?'Memeriksa artikel utama dan bukti isinya…':'Memulai pemeriksaan…');
+  working.setAttribute('role','status');v.panel.append(working);
+  try {
+    const r=await api(url(v.id),{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':v.key},body:json});
+    if (!currentView(v)) return;
+    v.lastJSON=null;
+    if (r.action==='discard'||r.status==='verified'){refreshBoard(v,resultText(r),r);return;}
+    await load(v);
+  } catch(error) {
+    if (currentView(v)) {
+      controls.forEach((b,i)=>{b.disabled=disabled[i];}); working.remove();
+      feedback(v,error.message,error.status===409);
     }
-    if (shortcut?.id === v.id) {
-      const which = shortcut.action;
-      shortcut = null;
-      (which === 'repair' ? repair : discard).click();
-    }
-  } catch (error) {
-    if (currentView(v)) { v.panel.hidden = false; feedback(v,error.message,true); }
-  }
+  } finally {v.sending=false;}
 }
-function finishText(r) {
-  if (r.action === 'discard') return 'Kartu dibuang dari papan. Riwayatnya tersimpan.';
-  if (r.action === 'consolidate') return 'Brief masuk ke ' + sid(r.revision_id) + ' untuk merevisi artikel utama ' + sid(r.target_id) + '. Kartu duplikat ditutup.';
-  if (r.action === 'adopted') return 'Kartu duplikat ditutup. Draf sudah ditangani di ' + sid(r.target_id) + '.';
-  if (r.action === 'recheck') return 'Draf tersimpan dan masuk antrean QC. Hasilnya akan muncul pada kartu.';
-  return 'Bukti perbaikan tersimpan. Kartu kembali ke tahap yang sempat terhenti.';
-}
-function suggestionControl(v, form, content, hash) {
-  const box = node('div'), result = node('div');
-  result.setAttribute('aria-live','polite');
-  const suggest = button('Usulkan koreksi teks dengan AI',async () => {
-    suggest.disabled = true;
-    result.replaceChildren(node('p','Cloudflare AI sedang memeriksa teks draf.'));
-    try {
-      const data = await api(url(v.id),{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},
-        body:JSON.stringify({action:'suggest',expected_version:v.data.version,post_hash:hash})});
-      if (!currentView(v) || v.form !== form) return;
-      result.replaceChildren();
-      if (!data.edits.length) { result.append(node('p','Belum ada usulan teks. Anda dapat mengedit draf dan FAQ di sini.')); return; }
-      for (const edit of data.edits) {
-        const entry = node('details');
-        const use = button('Gunakan usulan ini',() => {
-          const i = content.value.indexOf(edit.before);
-          if (i < 0 || i !== content.value.lastIndexOf(edit.before)) {
-            entry.append(node('p','Bagian ini sudah berubah. Periksa kembali teksnya.'));
-          } else {
-            content.value = content.value.slice(0,i) + edit.after + content.value.slice(i + edit.before.length);
-            entry.append(node('p','Usulan diterapkan di editor.'));
-          }
-          use.disabled = true;
-        });
-        entry.append(node('summary',edit.before),node('p',edit.after),use);
-        result.append(entry);
-      }
-    } catch (error) { result.replaceChildren(node('p',error.message)); }
-    finally { suggest.disabled = false; }
-  });
-  box.append(suggest,result);
-  return box;
-}
-async function openForm(v, action) {
-  if (!currentView(v) || v.form) return;
+async function openForm(v,action) {
+  if (!currentView(v)||v.form||v.sending) return;
+  const d=v.data, body={action,expected_version:d.version}, r=d.resolution;
+  const targeted=action==='repair' && d.mode==='recheck' && r?.status==='needs_input' &&
+    (r.evidence.fields?.length||r.evidence.faq_required);
+  if (action==='repair' && !d.target && !targeted) { await send(v,body);return; }
   clearTimeout(v.timer);
-  const data = v.data, mode = action === 'repair' ? data.mode : 'discard';
-  const oldButtons = [...v.panel.querySelectorAll('.cb-row button')];
-  oldButtons.forEach(b => { b.disabled = true; });
-  const form = node('form');
-  v.form = form;
-  v.panel.append(form);
-  const titles = {discard:'Buang kartu ini?',recheck:'Perbaiki draf',adopted:'Tutup kartu duplikat?',consolidate:'Gabungkan ke revisi artikel utama',resume:'Catat perbaikan tahap'};
-  form.append(node('h3',titles[mode]));
-  const cancel = button('Batal',() => { v.form = null; void load(v).then(() => { if (currentView(v)) v.panel.querySelector(action === 'repair' ? '.cb-row button' : '.cb-row button:last-child')?.focus(); }); });
-  const row = node('div',null,{className:'cb-row'});
-  row.append(cancel);
-  form.append(row);
-  cancel.focus();
-  const add = el => form.insertBefore(el,row);
-  const body = {action,expected_version:data.version};
-  let draft,title,description,content,faqInputs=[],evidence,reason;
-  if (mode === 'recheck') {
-    try {
-      const view = await api(url(v.id) + '?edit=1');
-      if (!currentView(v) || v.form !== form) return;
-      if (view.version !== data.version || !view.draft || view.pending) throw new Error('Draf berubah. Muat ulang kartu.');
-      draft = view.draft;
-      body.post_hash = draft.hash;
-    } catch (error) {
-      if (currentView(v) && v.form === form) feedback(v,error.message);
-      return;
+  v.panel.querySelectorAll('.cb-row button').forEach(b=>{b.disabled=true;});
+  const form=node('form');v.form=form; v.panel.append(form);
+  const row=node('div',null,{className:'cb-row'});
+  const cancel=button('Batal',()=>load(v));
+  const draftFields=[]; let reason,faqFields;
+  let caption;
+  if (action==='discard') {
+    form.append(node('h3','Buang kartu ini?'),node('p','Kartu '+sid(v.id)+' akan diarsipkan dari papan aktif.'));
+    reason=node('textarea',null,{value:'Kartu dihentikan setelah meninjau temuan pada tahap ini.',required:true,minLength:10,maxLength:1800});
+    form.append(label('Alasan',reason)); caption='Ya, buang kartu';
+  } else if (d.target) {
+    const t=d.target;
+    body.target_id=t.id;body.target_version=t.version;
+    form.append(node('h3','Verifikasi artikel utama'),node('a',t.title,{href:'https://alphadigitalagency.id/blog/'+encodeURIComponent(t.slug),target:'_blank',rel:'noopener noreferrer'}));
+    form.append(node('p',d.mode==='adopted'?'Kartu duplikat dapat ditutup setelah ID draf cocok dengan artikel yang telah terbit.':'Kartu duplikat dapat ditutup setelah isi artikel utama terbukti mencakup kebutuhan pembaca. Bagian yang masih kurang akan masuk ke revisi dan kartu ini tetap terbuka.'));
+    caption='Verifikasi dan selesaikan';
+  } else {
+    form.append(node('h3','Tindak lanjuti temuan QC'));
+    for(const field of r.evidence.fields||[]) {
+      const input=node('textarea',null,{value:field.text,rows:3,maxLength:3200});
+      form.append(label('Bagian '+(field.id+1)+' yang memuat klaim tanpa sumber',input));draftFields.push({field,input});
     }
-    title = node('input',null,{value:draft.title,required:true,maxLength:500});
-    description = node('textarea',null,{value:draft.description || '',rows:2,maxLength:5000});
-    add(label('Judul',title));
-    add(label('Deskripsi',description));
-    content = node('textarea',null,{value:draft.content,rows:12,required:true,maxLength:180000});
-    add(label('Isi draf (Markdown)',content));
-    add(suggestionControl(v,form,content,draft.hash));
-    const faq = node('fieldset');
-    faq.append(node('legend','FAQ'));
-    const addEntry = (q='',a='') => {
-      const item = node('div');
-      const question = node('input',null,{value:q,required:true,maxLength:1000});
-      const answer = node('textarea',null,{value:a,required:true,maxLength:10000,rows:2});
-      const row = {question,answer};
-      faqInputs.push(row);
-      item.append(label('Pertanyaan',question),label('Jawaban',answer),button('Hapus pertanyaan',() => { faqInputs = faqInputs.filter(x => x !== row); item.remove(); }));
-      faq.append(item);
-    };
-    for (const f of draft.faq) addEntry(f.question,f.answer);
-    add(faq);
-    add(button('Tambah pertanyaan',() => addEntry()));
-  }
-  if (mode === 'discard') add(node('p','Kartu ' + sid(v.id) + ' akan keluar dari papan aktif. Artikel dan riwayat kartu tetap tersimpan.'));
-  if (mode === 'consolidate' || mode === 'adopted') {
-    const t = data.target;
-    body.target_id = t.id;
-    body.target_version = t.version;
-    const p = node('p','Artikel utama ' + sid(t.id) + ' · ');
-    const a = node('a',t.title,{href:'https://alphadigitalagency.id/blog/' + encodeURIComponent(t.slug),target:'_blank',rel:'noopener noreferrer'});
-    p.append(a);
-    add(p);
-    add(node('p',mode === 'adopted' ? 'Draf yang sama sudah diterbitkan melalui kartu utama. Konfirmasi untuk menutup kartu duplikat.' : 'Brief akan ditambahkan ke kartu revisi artikel utama dan kartu duplikat ini akan ditutup.'));
-  }
-  if (mode === 'resume') {
-    add(node('p','Tahap yang akan dilanjutkan · ' + data.resume_stage));
-    evidence = node('input',null,{required:true,maxLength:480,placeholder:'https://…'});
-    add(label('Bukti perbaikan',evidence));
-  }
-  const defaults = {recheck:'Koreksi draf dan periksa kembali temuan QC.',discard:'Kartu dihentikan setelah meninjau temuan pada tahap ini.',
-    adopted:'Draf sudah terbit melalui kartu utama ' + (data.target ? sid(data.target.id) : '') + '.',consolidate:'',resume:''};
-  reason = node('textarea',null,{value:defaults[mode],required:true,minLength:10,maxLength:1800,rows:2});
-  add(label(mode === 'consolidate' ? 'Apa yang perlu ditambahkan ke artikel utama?' : mode === 'resume' ? 'Apa yang sudah diperbaiki?' : 'Alasan',reason));
-  const captions = {discard:'Ya, buang kartu',recheck:'Simpan dan periksa ulang',consolidate:'Simpan brief dan tutup duplikat',adopted:'Tutup duplikat',resume:'Simpan dan lanjutkan tahap'};
-  const submit = node('button',captions[mode],{type:'submit'});
-  submit.dataset.tone = mode === 'discard' ? 'danger' : 'primary';
-  row.append(submit);
-  let key,previousBody,submitting=false;
-  form.addEventListener('submit',async event => {
-    event.preventDefault();
-    if (submitting || !form.reportValidity()) return;
-    submitting = true;
-    submit.disabled = true;
-    cancel.disabled = true;
-    body.reason = reason.value.trim();
-    if (content) {
-      body.title = title.value.trim();
-      body.description = description.value || null;
-      body.content = content.value;
-      body.faq = faqInputs.map(f => ({question:f.question.value,answer:f.answer.value}));
+    if(r.evidence.faq_required) {
+      faqFields=[];
+      const faq=(d.faq||[]).slice();
+      while(faq.length<3) faq.push({question:'',answer:''});
+      for(const f of faq) {
+        const q=node('input',null,{value:f.question,maxLength:1000});
+        const a=node('textarea',null,{value:f.answer,maxLength:10000,rows:2});
+        form.append(label('Pertanyaan FAQ',q),label('Jawaban FAQ',a));faqFields.push({q,a});
+      }
     }
-    if (evidence) body.evidence = evidence.value.trim();
-    const json = JSON.stringify(body);
-    if (previousBody !== json) { key = crypto.randomUUID(); previousBody = json; }
-    try {
-      const result = await api(url(v.id),{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:json});
-      if (currentView(v)) refreshBoard(v,finishText(result));
-    } catch (error) {
-      if (!currentView(v)) return;
-      feedback(v,error.message,error.status === 409);
-      submit.disabled = error.status === 409;
-      cancel.disabled = false;
-    } finally { submitting = false; }
+    caption='Periksa kembali penyelesaian';
+  }
+  const submit=node('button',caption,{type:'submit'});submit.dataset.tone=action==='discard'?'danger':'primary';
+  row.append(cancel,submit);form.append(row);cancel.focus();
+  form.addEventListener('submit',event=>{
+    event.preventDefault(); if(!form.reportValidity())return;
+    if(reason) body.reason=reason.value.trim();
+    if(targeted) {
+      const passages=draftFields.filter(({input,field})=>input.value!==field.text).map(({input,field})=>({id:field.id,original:field.text,text:input.value.trim()}));
+      const faq=faqFields?.map(({q,a})=>({question:q.value,answer:a.value}));
+      body.input=passages.length||faq?{passages,faq}:undefined;
+    }
+    void send(v,body);
   });
 }
 function scan() {
