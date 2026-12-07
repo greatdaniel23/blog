@@ -1,0 +1,59 @@
+--- a/index.js
++++ b/index.js
+@@ -1,4 +1,6 @@
+ import { readDiscovery, syncBlogConversion } from "./blog-discovery.mjs";
+ import discoveryPanel from "./blog-discovery-panel.source.txt";
++import { handleBoardActions } from "./content-board-actions.mjs";
++import boardActionPanel from "./content-board-actions-panel.source.txt";
+ var __defProp = Object.defineProperty;
+ var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+@@ -5734,5 +5736,5 @@
+ }
+ __name(artifactHash, "artifactHash");
+-async function handleContentBoardTransition(request, env, id) {
++async function handleContentBoardTransition(request, env, id, before = []) {
+   if (!env.BLOG_DB) return errorResponse("DB_ERROR", "BLOG_DB not configured", null, 503);
+   if (!/^\d+$/.test(id)) return errorResponse("VALIDATION_ERROR", "Invalid work item id");
+@@ -5749,4 +5751,5 @@
+   if (!requestId || !/^[A-Za-z0-9:_-]{8,128}$/.test(requestId)) return errorResponse("IDEMPOTENCY_KEY_REQUIRED", "A valid Idempotency-Key header is required");
+   try {
++    if (requestId.startsWith("board:") && !before.length) return errorResponse("VALIDATION_ERROR", "Reserved idempotency key", null, 422);
+     const prior = await env.BLOG_DB.prepare("SELECT work_item_id FROM content_audit_events WHERE request_id=?").bind(requestId).first();
+     if (prior) {
+@@ -5769,5 +5772,5 @@
+     if (!validation.ok) return errorResponse(validation.code, validation.message, validation.blocking_checks ? { blocking_checks: validation.blocking_checks } : null, validation.code === "VERSION_CONFLICT" ? 409 : 422);
+     const evidence = JSON.stringify(validation.evidenceRefs ?? []);
+-    const statements = [];
++    const statements = [...before];
+     const def = TRANSITIONS[validation.action];
+     if (def.gateKey) statements.push(env.BLOG_DB.prepare(`INSERT INTO content_gate_results (work_item_id,gate_key,result,reason,artifact_hash,evidence_json,actor_type,actor_id,validator_version) VALUES (?,?,?,?,?,?, 'user',?,'content-board-v1')`).bind(item.id, def.gateKey, validation.action === "daniel_reject" ? "fail" : "pass", validation.reason, artifactHash(item, def.gateKey), evidence, auth.email));
+@@ -5787,5 +5790,5 @@
+   } catch (e) {
+     const message = e.message || "Transition failed";
+-    if (/UNIQUE|VERSION|INVALID_TRANSITION/.test(message)) return errorResponse("VERSION_CONFLICT", "The item changed or the transition was already processed", null, 409);
++    if (/UNIQUE|VERSION|INVALID_TRANSITION/.test(message) || (before.length && /CHECK constraint/i.test(message))) return errorResponse("VERSION_CONFLICT", "The item changed or the transition was already processed", null, 409);
+     if (/MEDIA_PACKAGE_|GATE_PREREQUISITE|PUBLISH_REQUIRES|LIVE_EDIT_REQUIRES/.test(message)) return errorResponse("GATE_BLOCKED", message, { blocking_checks: [message] }, 422);
+     return errorResponse("BLOG_DB_ERROR", message, null, 500);
+@@ -6479,4 +6482,15 @@
+     if (edgeAuth.response) return edgeAuth.response;
+     const req = edgeAuth.email ? new Request(request, { headers: { ...Object.fromEntries(request.headers.entries()), "Cf-Access-Authenticated-User": edgeAuth.email } }) : request;
++    if (url.hostname === "website.alphadigitalagency.id") {
++      const actions = /^\/api\/website\/content-board\/(\d+)\/blocked-actions$/.exec(path);
++      if (actions) return handleBoardActions(req, env, Number(actions[1]), {
++        authenticate: authenticateEditorialRequest, permissions: context, hashPost: mediaPostHash, transition: handleContentBoardTransition
++      });
++      if (request.method === "GET" && path === "/assets/alpha-content-board-actions.js") {
++        return new Response(boardActionPanel, { headers: {
++          "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff"
++        } });
++      }
++    }
+     if (url.hostname === "website.alphadigitalagency.id" && request.method === "GET") {
+       if (path === "/api/website/blog-discovery") {
+@@ -6500,5 +6514,5 @@
+         if (!shell.ok || !shell.headers.get("Content-Type")?.includes("text/html")) return shell;
+         const page = new HTMLRewriter().on("head", { element(head) {
+-          head.append('<script type="module" src="/assets/alpha-blog-discovery.js"></script>', { html: true });
++          head.append('<script type="module" src="/assets/alpha-blog-discovery.js"></script><script type="module" src="/assets/alpha-content-board-actions.js"></script>', { html: true });
+         } }).transform(shell);
+         page.headers.set("Cache-Control", "private, no-store");
