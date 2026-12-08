@@ -1,0 +1,54 @@
+--- a/index.js
++++ b/index.js
+@@ -1,6 +1,7 @@
++import {handleDanielRewrite, rewriteState, assertReviewedRewrite} from "./daniel-rewrite.mjs";
+ import { readDiscovery, syncBlogConversion } from "./blog-discovery.mjs";
+ import discoveryPanel from "./blog-discovery-panel.source.txt";
+-import { handleBoardActions, ActionError, danielInput, matchDanielReplay, recordDanielExperience } from "./content-board-actions.mjs";
++import { handleBoardActions, guard as rewriteGuard, ActionError, danielInput, matchDanielReplay, recordDanielExperience } from "./content-board-actions.mjs";
+ import boardActionPanel from "./content-board-actions-panel.source.txt";
+ var __defProp = Object.defineProperty;
+ var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+@@ -5780,7 +5781,10 @@
+     const validation = validateTransitionRequest(item, body);
+     if (!validation.ok) return errorResponse(validation.code, validation.message, validation.blocking_checks ? { blocking_checks: validation.blocking_checks } : null, validation.code === "VERSION_CONFLICT" ? 409 : 422);
+     const evidence = JSON.stringify(validation.evidenceRefs ?? []);
+-    if (note) before = await recordDanielExperience(env.BLOG_DB,item,note,auth.email,requestId,mediaPostHash);
++    if (note) {
++      await assertReviewedRewrite(env.BLOG_DB,item,note);
++      before = await recordDanielExperience(env.BLOG_DB,item,note,auth.email,requestId,mediaPostHash);
++    }
+     const statements = [...before];
+     const def = TRANSITIONS[validation.action];
+     if (def.gateKey) statements.push(env.BLOG_DB.prepare(`INSERT INTO content_gate_results (work_item_id,gate_key,result,reason,artifact_hash,evidence_json,actor_type,actor_id,validator_version) VALUES (?,?,?,?,?,?, 'user',?,'content-board-v1')`).bind(item.id, def.gateKey, validation.action === "daniel_reject" ? "fail" : "pass", validation.reason, artifactHash(item, def.gateKey), evidence, auth.email));
+@@ -6495,9 +6499,13 @@
+     if (edgeAuth.response) return edgeAuth.response;
+     const req = edgeAuth.email ? new Request(request, { headers: { ...Object.fromEntries(request.headers.entries()), "Cf-Access-Authenticated-User": edgeAuth.email } }) : request;
+     if (url.hostname === "website.alphadigitalagency.id") {
++      const rewrite = /^\/api\/website\/content-board\/(\d+)\/daniel-experience$/.exec(path);
++      if (rewrite) return handleDanielRewrite(req,env,Number(rewrite[1]),{
++        authenticate:authenticateEditorialRequest, hashPost:mediaPostHash, media:mediaForDanielRewrite
++      });
+       const actions = /^\/api\/website\/content-board\/(\d+)\/blocked-actions$/.exec(path);
+       if (actions) return handleBoardActions(req, env, Number(actions[1]), {
+-        authenticate: authenticateEditorialRequest, permissions: context, hashPost: mediaPostHash, transition: handleContentBoardTransition
++        authenticate: authenticateEditorialRequest, permissions: context, hashPost: mediaPostHash, transition: handleContentBoardTransition, rewriteState
+       });
+       if (request.method === "GET" && path === "/assets/alpha-content-board-actions.js") {
+         return new Response(boardActionPanel, { headers: {
+@@ -6584,6 +6592,15 @@
+  const {row,metadata}=context;
+  return [mediaGuard(db,row),db.prepare(`UPDATE content_media_packages SET id_post_id=(SELECT id FROM posts WHERE slug=?),id_content_hash=?,id_meta_description=?,id_metadata_json=?,state='id_ready',reason='Awaiting existing editorial approvals and English twin',updated_at=datetime('now') WHERE work_item_id=?`)
+  .bind(slug,hash,description,JSON.stringify(metadata),row.work_item_id)];
++}
++async function mediaForDanielRewrite(env,item,post,resultHash) {
++  const db=env.BLOG_DB;
++  const media=await mediaTranslationContext(db,item.id,env.MEDIA_IMAGES,post,item.id_content_hash);
++  if (!media) return {before:[rewriteGuard(db,"NOT EXISTS(SELECT 1 FROM content_media_packages WHERE work_item_id=? OR id_post_id=? OR en_post_id=?)",item.id,post.id,post.id)],after:[]};
++  // Changing the body invalidates the old media receipt and increments its revision in D1.
++  // The asset bytes, metadata and old source hash were checked above. Bind them to the newly chosen body.
++  const refreshed={...media,row:{...media.row,revision:media.row.revision+1}};
++  return {before:[mediaGuard(db,media.row)],after:mediaDraftStatements(db,refreshed,post.slug,resultHash,post.description)};
+ }
+ async function mediaTranslationContext(db,itemId,bucket,post,sourceHash){
+  const row=await mediaRow(db,itemId);if(!row)return null;

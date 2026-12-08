@@ -20,7 +20,7 @@ const parsedRefs = item => {
   catch { return []; }
 };
 // An unsuccessful assertion aborts the entire D1 batch, including the native board transition.
-function guard(db, condition, ...values) {
+export function guard(db, condition, ...values) {
   return db.prepare(`INSERT INTO blog_generation_assertion(id,ok)
     VALUES(1,CASE WHEN (${condition}) THEN 1 ELSE 0 END) ON CONFLICT(id) DO UPDATE SET ok=excluded.ok`).bind(...values);
 }
@@ -119,7 +119,7 @@ export async function matchDanielReplay(db,requestId,note,version) {
   const e=await db.prepare('SELECT '+experienceFields+' FROM content_daniel_experiences WHERE request_id=?').bind(requestId).first();
   return !!e && e.point_of_view_id===note.id && e.point_of_view_en===note.en && e.source_hash===note.hash && e.source_version===version;
 }
-async function reviewedSource(db,item,hashPost) {
+export async function reviewedSource(db,item,hashPost) {
   if (!item.id_post_id || !item.id_content_hash) return null;
   const p=await db.prepare("SELECT * FROM posts WHERE id=? AND is_published=0 AND COALESCE(language,'id')='id'").bind(item.id_post_id).first();
   return p && await hashPost(p)===item.id_content_hash ? p : null;
@@ -131,7 +131,7 @@ export async function recordDanielExperience(db,item,note,actor,key,hashPost) {
     (work_item_id,source_version,source_post_id,source_hash,point_of_view_id,point_of_view_en,recorded_by,request_id)
     VALUES(?,?,?,?,?,?,?,?)`).bind(item.id,item.version,post.id,note.hash,note.id,note.en,actor,key)];
 }
-async function view(db,item,permissions,hashPost) {
+async function view(db,item,permissions,hooks) {
   const latest = await db.prepare(resolutionSelect+" WHERE a.work_item_id=? AND (r.request_id IS NOT NULL OR (a.action='consolidate' AND a.revision_id IS NOT NULL)) ORDER BY a.rowid DESC LIMIT 1").bind(item.id).first();
   const data={id:item.id,version:item.version,stage:item.stage,resume_stage:item.resume_stage,reason:item.blocker_reason,
     can_fix:false,can_discard:false,resolution:report(latest)};
@@ -145,11 +145,12 @@ async function view(db,item,permissions,hashPost) {
   data.briefs=briefs.results;
   if (item.stage==='DANIEL_REVIEW') {
     const canApprove=permissions.includes('approve:editorial');
-    const draft=canApprove ? await reviewedSource(db,item,hashPost) : null;
+    const draft=canApprove ? await reviewedSource(db,item,hooks.hashPost) : null;
     data.experience={can_record:!!draft,source_hash:item.id_content_hash,
       draft:draft ? {title:draft.title,content:draft.content} : null,
       message:!canApprove ? 'Menunggu sudut pandang Daniel dari peninjau editorial.' :
         !draft ? 'Draf Indonesia belum cocok dengan versi yang lolos pemeriksaan. Kembalikan untuk revisi.' : null};
+    if (draft && hooks.rewriteState) Object.assign(data.experience,await hooks.rewriteState(db,item));
   } else if (['TWIN_BUILDING','TWIN_QC','READY_TO_PUBLISH','PUBLISHED','MEASURING'].includes(item.stage)) {
     const saved=await db.prepare('SELECT point_of_view_id,point_of_view_en FROM content_daniel_experiences WHERE work_item_id=? AND source_hash=? ORDER BY source_version DESC LIMIT 1').bind(item.id,item.id_content_hash).first();
     if (saved) data.experience={saved};
@@ -179,7 +180,7 @@ function sameItem(db,item) {
     AND source_ref=? AND id_post_id IS ? AND id_content_hash IS ? AND last_evidence_refs IS ?)`,
     item.id,item.version,item.blocker_code,item.source_ref,item.id_post_id,item.id_content_hash,item.last_evidence_refs);
 }
-function samePost(db,p) {
+export function samePost(db,p) {
   return guard(db,`EXISTS(SELECT 1 FROM posts WHERE id=? AND is_published IS ? AND language IS ? AND
     title IS ? AND description IS ? AND content IS ? AND faq IS ? AND howto_steps IS ? AND hero_alt IS ? AND slug IS ?)`,
     p.id,p.is_published,p.language,p.title,p.description,p.content,p.faq,p.howto_steps,p.hero_alt,p.slug);
@@ -314,7 +315,7 @@ export async function handleBoardActions(request,env,id,hooks) {
     if (!read.authorized) return read.response;
     const item=await db.prepare('SELECT * FROM content_work_items WHERE id=?').bind(id).first();
     requireThat(item,404,'Kartu tidak ditemukan.');
-    if (get) return reply(await view(db,item,hooks.permissions(request,env).permissions,hooks.hashPost));
+    if (get) return reply(await view(db,item,hooks.permissions(request,env).permissions,hooks));
     const origin=request.headers.get('Origin');
     requireThat((!origin||origin===new URL(request.url).origin) && request.headers.get('Content-Type')?.split(';')[0].trim()==='application/json',403,'Permintaan tidak valid.');
     const raw=await request.text();

@@ -1,0 +1,63 @@
+--- a/candidate.js
++++ b/candidate.js
+@@ -1,3 +1,4 @@
++import {checkPendingDanielRewrite} from "./daniel-rewrite-qc.mjs";
+ import { resolveDraft } from "./resolve-draft.mjs";
+ // Quotation references are derived from the stored reader text and fetched sources.
+ function quoteEntries(text, prefix) {
+@@ -2635,24 +2636,13 @@
+   return { pass: failures.length === 0, failures };
+ }
+ __name(runGates, "runGates");
+-async function recheckStoredDraft(env2, request) {
+-  const item = await env2.DB.prepare("SELECT * FROM content_work_items WHERE id=?").bind(request.work_item_id).first();
+-  const post = await env2.DB.prepare("SELECT * FROM posts WHERE id=?").bind(request.post_id).first();
+-  // Legacy opportunity references name the same exact GSC query as the operational queue.
+-  const legacySourceMatches = item?.source_type === "gsc" && typeof request.opportunity_query === "string" &&
+-    item.primary_query === request.opportunity_query && item.source_ref === "opportunity:" + request.opportunity_query &&
+-    request.expected_source_ref === "gsc:" + request.opportunity_query;
+-  if (request.kind !== "recheck_draft" || !item || !post || item.stage !== "BLOCKED" || item.resume_stage !== "AUTOMATED_QC" || item.version !== request.expected_version || item.id_post_id !== post.id || item.id_content_hash !== request.expected_hash || (item.source_ref !== request.expected_source_ref && !legacySourceMatches) || post.is_published || post.language !== "id" || await postFingerprint(post) !== request.expected_hash)
+-    throw new GenerationHold("RECHECK_ARTIFACT_OR_VERSION_MISMATCH");
++async function storedDraftChecker(env2,item,post,resolution=null) {
+   const pillar = await loadPillarContext(env2, { id: item.keyword_queue_id ?? -1, keyword: item.primary_query, pillar: item.pillar_id, pillar_id: item.pillar_id });
+   if (!pillar.pillar || !pillar.config || post.pillar_id !== item.pillar_id) throw new GenerationHold("RECHECK_PILLAR_REQUIRED");
+   const rules = JSON.parse(pillar.config.content_rules || "{}");
+   const hero = await env2.DB.prepare("SELECT r2_key FROM hero_images WHERE public_url=? LIMIT 1").bind(post.hero_image).first();
+   const storedDate = String(post.pub_date ?? "").slice(0, 10);
+   if (!/^\d{4}-\d{2}-\d{2}$/.test(storedDate)) throw new GenerationHold("RECHECK_STORED_DATE_INVALID");
+-  const resolution = request.request_id.startsWith('board:') && await env2.DB.prepare(
+-    "SELECT * FROM content_board_resolutions WHERE request_id=? AND status='pending'"
+-  ).bind(request.request_id).first();
+   const check = async (post) => {
+     const faq = post.faq ? JSON.parse(post.faq) : void 0;
+     const schema = normalizeDraftSchema({}, faq, post.title, storedDate);
+@@ -2678,6 +2668,21 @@
+     }
+     return checked;
+   };
++  return {storedDate,check};
++}
++async function recheckStoredDraft(env2, request) {
++  const item = await env2.DB.prepare("SELECT * FROM content_work_items WHERE id=?").bind(request.work_item_id).first();
++  const post = await env2.DB.prepare("SELECT * FROM posts WHERE id=?").bind(request.post_id).first();
++  // Legacy opportunity references name the same exact GSC query as the operational queue.
++  const legacySourceMatches = item?.source_type === "gsc" && typeof request.opportunity_query === "string" &&
++    item.primary_query === request.opportunity_query && item.source_ref === "opportunity:" + request.opportunity_query &&
++    request.expected_source_ref === "gsc:" + request.opportunity_query;
++  if (request.kind !== "recheck_draft" || !item || !post || item.stage !== "BLOCKED" || item.resume_stage !== "AUTOMATED_QC" || item.version !== request.expected_version || item.id_post_id !== post.id || item.id_content_hash !== request.expected_hash || (item.source_ref !== request.expected_source_ref && !legacySourceMatches) || post.is_published || post.language !== "id" || await postFingerprint(post) !== request.expected_hash)
++    throw new GenerationHold("RECHECK_ARTIFACT_OR_VERSION_MISMATCH");
++  const resolution = request.request_id.startsWith('board:') && await env2.DB.prepare(
++    "SELECT * FROM content_board_resolutions WHERE request_id=? AND status='pending'"
++  ).bind(request.request_id).first();
++  const {storedDate,check} = await storedDraftChecker(env2,item,post,resolution);
+   const initial = await check(post);
+   const attempt = resolution && await resolveDraft({env:env2,post,initial,check,numericGate:gateNumericSource,input:JSON.parse(resolution.input_json || '{}')});
+   const result = attempt ? attempt.result : initial;
+@@ -3832,6 +3837,7 @@
+     const runId = generateRunId();
+     log3("info", "cron_triggered", { run_id: runId, cron: event.cron });
+     if (event.cron === REVIEW_CRON) {
++      ctx.waitUntil(checkPendingDanielRewrite(env2,{postFingerprint,storedDraftChecker,assertSql}).catch(e=>log3("error","daniel_rewrite_qc",{error:e.name})));
+       ctx.waitUntil((async () => {
+         const operation = await consumeOperationalRequest(env2.DB, async (request) => {
+           if (request.kind === "recheck_draft") return recheckStoredDraft(env2, request);

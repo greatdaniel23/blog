@@ -6,7 +6,7 @@ sheet.textContent = `
   .cb-hold label{display:grid;gap:.3rem;margin:.65rem 0;font-size:.875rem;font-weight:600}
   .cb-hold :is(textarea,input){width:100%;min-width:0;box-sizing:border-box;border:1px solid #94a3b8;border-radius:.35rem;padding:.45rem;font:inherit;color:inherit;background:transparent}
   .cb-hold textarea{min-height:3rem;resize:vertical}.cb-hold fieldset{min-width:0;margin:.65rem 0;padding:.65rem;border:1px solid #94a3b8;border-radius:.35rem}
-  .cb-hold .experience-text{white-space:pre-wrap}.cb-hold .experience-draft{max-height:18rem;overflow:auto;margin-top:.5rem}
+  .cb-hold .experience-preview{max-height:30rem;overflow:auto;padding:.7rem;border:1px solid #94a3b8;border-radius:.35rem;margin:.6rem 0}.cb-hold .experience-preview h5{font-size:1rem;margin:.8rem 0 .35rem}.cb-hold .experience-preview a{text-decoration:underline}\n  .cb-hold .experience-text{white-space:pre-wrap}.cb-hold .experience-draft{max-height:18rem;overflow:auto;margin-top:.5rem}
   .cb-row,.cb-shortcuts{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
   .cb-shortcuts{margin:-.2rem 0 .55rem;padding-inline:.3rem}
   :is(.cb-hold,.cb-shortcuts,.cb-notice) button{border:1px solid #94a3b8;border-radius:.35rem;background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:.85rem;padding:.4rem .7rem}
@@ -97,6 +97,8 @@ function resultText(r) {
   if (r.status==='unverified_brief') return 'Brief revisi tercatat di '+sid(r.revision_id)+'. Penyelesaian temuan ini belum diverifikasi.';
   return 'Perbaikan masuk antrean. Hasil pemeriksaan akan tampil di kartu ini.';
 }
+const rewriteURL=id=>'/api/website/content-board/'+id+'/daniel-experience';
+const linkLines=links=>(links||[]).map(s=>s.label+' | '+s.url).join('\n');
 function showExperience(v,e) {
   v.panel.append(node('h3','Daniel Experience'));
   if (e.saved) {
@@ -104,33 +106,93 @@ function showExperience(v,e) {
     if (e.saved.point_of_view_en) v.panel.append(node('p',e.saved.point_of_view_en,{className:'experience-text',lang:'en'}));
     return;
   }
-  if (!e.can_record) { v.panel.append(node('p',e.message)); return; }
+  if (!e.can_record) {v.panel.append(node('p',e.message));return;}
   const draft=node('details');
-  draft.append(node('summary','Baca draf Indonesia'),node('strong',e.draft.title),node('p',e.draft.content,{className:'experience-text experience-draft',lang:'id'}));
-  const form=node('form');
-  const id=node('textarea',null,{rows:5,required:true,maxLength:4000,lang:'id',value:v.noteID||''});
-  const en=node('textarea',null,{rows:3,maxLength:4000,lang:'en',value:v.noteEN||''});
-  const submit=node('button','Simpan POV dan lanjutkan',{type:'submit'});
-  submit.dataset.tone='primary';
-  const sync=()=>{v.noteID=id.value;v.noteEN=en.value;submit.disabled=!id.value.trim()||v.sending;};
-  form.append(label('Sudut pandang Daniel',id),label('Terjemahan Inggris yang sudah diperiksa (opsional)',en),submit);
-  v.panel.append(node('p','Tuliskan pengamatan, keputusan, atau pelajaran yang relevan dengan draf ini. Gunakan kata-kata Daniel atau catatan yang sudah ia konfirmasi. Catatan ini akan tampil saat artikel terbit.'),draft,form);
-  v.form=form;
-  form.addEventListener('input',sync);sync();
-  form.addEventListener('submit',async event=>{
-    event.preventDefault();
-    if (!currentView(v)||v.sending||!id.value.trim()||!form.reportValidity()) return;
-    const body=JSON.stringify({action:'daniel_approve',from_stage:'DANIEL_REVIEW',to_stage:'TWIN_BUILDING',
-      expected_version:v.data.version,experience:{source_hash:e.source_hash,text_id:id.value.trim(),text_en:en.value.trim()}});
-    if (v.lastJSON!==body) { v.key=crypto.randomUUID();v.lastJSON=body; }
-    v.sending=true;id.readOnly=en.readOnly=true;sync();
-    try {
-      const response=await api('/api/website/content-board/'+v.id+'/transitions',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':v.key},body});
-      if (!response.data?.item || (response.data.item.stage==='DANIEL_REVIEW' && !response.data.idempotent_replay)) throw new Error('Tahap terbaru belum terkonfirmasi. Muat ulang kartu.');
-      if (currentView(v)) refreshBoard(v,'Sudut pandang Daniel tersimpan. Kartu '+sid(v.id)+' sudah melewati Daniel Experience.');
-    } catch(error) { if (currentView(v)) feedback(v,error.message,error.status===409); }
-    finally {v.sending=false;id.readOnly=en.readOnly=false;sync();}
+  draft.append(node('summary','Baca draf saat ini'),node('strong',e.draft.title),node('p',e.draft.content,{className:'experience-text experience-draft',lang:'id'}));
+  const previous=e.preview||e.integrated;
+  const form=node('form'),ctx=node('textarea',null,{rows:5,required:true,maxLength:6000,lang:'id',value:v.context??previous?.context??''});
+  const refs=node('textarea',null,{rows:3,maxLength:16000,value:v.links??linkLines(previous?.links),placeholder:'Judul sumber | https://contoh.id/panduan'});
+  const generate=node('button','Generate ulang konten',{type:'submit'});
+  generate.dataset.tone='primary';
+  form.append(label('Konteks pengalaman Daniel',ctx),node('p','Apa yang Anda amati, keputusan apa yang Anda ambil, dan apa yang Anda pelajari? Berikan detail yang boleh dibagikan kepada pembaca.'),
+    label('Tautan informasi pendukung (opsional)',refs),node('p','Masukkan satu URL per baris. Jika kosong, sistem mencari bacaan terkait di blog. Tautan dalam draf tetap dipertahankan.'),generate);
+  const status=node('p');status.setAttribute('role','status');
+  v.panel.append(draft,form,status);
+  const review=node('div');
+  const approve=button('Setujui versi ini dan lanjut ke Twin Building',()=>void confirmIntegrated(),'primary');
+  if(e.integrated) v.panel.append(node('p','Versi yang memuat pengalaman Daniel sudah kembali dari pemeriksaan.'),approve);
+  v.panel.append(review);v.form=form;
+  let active=e.preview;
+  let inputAtPreview=active?JSON.stringify([active.context,linkLines(active.links)]):'';
+  const inputKey=()=>JSON.stringify([ctx.value.trim(),refs.value.trim()]);
+  function sync() {
+    v.context=ctx.value;v.links=refs.value;
+    generate.disabled=!!v.sending||!ctx.value.trim();ctx.readOnly=refs.readOnly=!!v.sending;
+    review.hidden=!active||inputKey()!==inputAtPreview;
+    approve.hidden=!e.integrated||!review.hidden || inputKey()!==JSON.stringify([e.integrated.context,linkLines(e.integrated.links)]);
+    approve.disabled=!!v.sending;
+    review.querySelectorAll('button').forEach(b=>b.disabled=!!v.sending);
+  }
+  function display() {
+    review.replaceChildren();
+    if(!active)return;
+    review.append(node('h4','Pratinjau artikel'),node('strong',e.draft.title));
+    const body=node('div',null,{className:'experience-preview',lang:'id'});body.tabIndex=0;
+    body.setAttribute('aria-label','Isi artikel hasil penulisan ulang');
+    for(const block of active.reader||[]) {
+      const line=node(block.heading?'h5':'p');
+      for(const part of block.parts) line.append(part.url?node('a',part.text,{href:part.url,target:'_blank',rel:'noopener noreferrer'}):document.createTextNode(part.text));
+      body.append(line);
+    }
+    if(!body.childNodes.length) body.append(node('p',active.content,{className:'experience-text'}));
+    review.append(body,node('p',active.preserved+' tautan lama dipertahankan. '+active.added.length+' tautan pendukung baru ditambahkan.'));
+    if(active.added.length) {
+      const list=node('ul');
+      for(const ref of active.added){const li=node('li');li.append(node('a',ref.label,{href:ref.url,target:'_blank',rel:'noopener noreferrer'}));list.append(li);}
+      review.append(list);
+    }
+    review.append(button('Gunakan versi ini dan kirim ke QC',()=>void apply(),'primary'));
+  }
+  const initial={expected_version:v.data.version,source_hash:e.source_hash};
+  async function run(working,action) {
+    if(v.sending||!currentView(v))return;
+    v.sending=true;sync();status.textContent=working;v.panel.querySelector('[role=alert]')?.remove();
+    try{await action();}
+    catch(error){if(currentView(v)){status.textContent='';feedback(v,error.message,error.status===409);}}
+    finally{v.sending=false;if(currentView(v))sync();}
+  }
+  form.addEventListener('input',()=>{status.textContent='';sync();});
+  form.addEventListener('submit',event=>{
+    event.preventDefault();if(!form.reportValidity()||!ctx.value.trim())return;
+    void run('Workers AI sedang menulis ulang draf…',async()=>{
+      const key=inputKey();
+      if(v.pendingInput!==key){v.generationKey=crypto.randomUUID();v.pendingInput=key;}
+      const res=await api(rewriteURL(v.id),{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':v.generationKey},
+        body:JSON.stringify({...initial,action:'generate',context:ctx.value.trim(),links:refs.value.trim()})});
+      if(!currentView(v))return;
+      v.pendingInput=null;active=res.preview;inputAtPreview=key;
+      display();status.textContent='Pratinjau siap dibaca. Draf asli masih tersimpan.';
+    });
   });
+  async function apply() {
+    if(!active||inputKey()!==inputAtPreview)return;
+    await run('Menyimpan versi yang dipilih…',async()=>{
+      await api(rewriteURL(v.id),{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({...initial,action:'apply',preview_id:active.id})});
+      if(currentView(v))refreshBoard(v,'Versi yang dipilih untuk '+sid(v.id)+' tersimpan dan masuk QC ulang.');
+    });
+  }
+  async function confirmIntegrated() {
+    if(!e.integrated||approve.hidden)return;
+    await run('Menyimpan persetujuan…',async()=>{
+      v.approvalKey??=crypto.randomUUID();
+      await api('/api/website/content-board/'+v.id+'/transitions',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':v.approvalKey},
+        body:JSON.stringify({action:'daniel_approve',from_stage:'DANIEL_REVIEW',to_stage:'TWIN_BUILDING',expected_version:v.data.version,
+          experience:{source_hash:e.source_hash,text_id:e.integrated.excerpt}})});
+      if(currentView(v))refreshBoard(v,'Versi artikel '+sid(v.id)+' disetujui untuk Twin Building.');
+    });
+  }
+  display();sync();
 }
 async function load(v,poll=false) {
   if (!currentView(v)) return;
