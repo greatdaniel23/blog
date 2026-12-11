@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { baliDay, evaluatePace, inspectionVerdict, retentionStatus, syncIndexRetention } from '../deploy/client-dashboard/index-retention.mjs';
+import { baliDay, evaluatePace, indexingTasks, inspectionVerdict, retentionStatus, syncIndexRetention } from '../deploy/client-dashboard/index-retention.mjs';
 import { authorizePublication, dispatchPublications, matchesReceipt } from '../deploy/client-dashboard/retention-publish.mjs';
 import { claimDraftSlot, countPillarDrafts, draftSlot } from '../deploy/blog-agent/retention-slots.mjs';
 
@@ -267,6 +267,7 @@ test('dashboard distinguishes real control samples from timed URL evidence and s
   assert.equal(data.gsc.tracked,0);assert.equal(data.gsc.samples.length,0);
   sql.exec("INSERT INTO blog_warehouse_gsc_sample VALUES(9,'old','indexed',unixepoch(),'https://alphadigitalagency.id/')");
   data=await response();assert.equal(data.gsc.samples[0].result,'indexed');assert.equal(data.gsc.indexed,0);
+  assert.ok(data.gsc.tasks.some(task => task.title==='Pantau distribusi pertama' && task.action==='board'));
   assert.equal(data.warehouse.items[0].state,'pending');assert.equal(data.gsc.fresh,false);
 });
 test('weekly production counts each bilingual story once and includes standalone posts', async () => {
@@ -277,4 +278,41 @@ test('weekly production counts each bilingual story once and includes standalone
     VALUES(21,'independent','en','p','2026-12-10'),(22,'new','id','p','2026-12-10'),(23,'new-en','en','p','2026-12-10');
     UPDATE content_work_items SET cycle_kind='legacy',blocker_code='LEGACY_DRAFT_SOURCE_REVIEW' WHERE id=9;`);
   assert.equal((await countPillarDrafts(db,'p','2026-12-09')).c,4);
+});
+
+function guidance(changes = {}) {
+  return indexingTasks({
+    policy: { daily_limit:2,normal_hours:48,required_days:3,healthy_days:1,reason:'collecting' },
+    sync: { status:'ready' }, gsc: { fresh:true,tracked:0,indexed:0,overdue:0,urls:[],samples:[] },
+    stock: { stocked:0,awaiting:0,review:0 }, today:baliDay(now), observedAt:now, canPublish:true, ...changes
+  });
+}
+test('guidance for the first release uses stock and editorial permissions, separate from historic samples', () => {
+  const gsc={fresh:true,tracked:0,indexed:0,overdue:0,urls:[],samples:[{slug:'old',result:'indexed'}]};
+  assert.match(guidance({gsc})[0].title,/artikel pertama/);
+  assert.match(guidance({stock:{review:1}})[0].title,/Tinjau ulang/);
+  assert.match(guidance({stock:{awaiting:1},canPublish:false})[0].text,/Minta editor/);
+  assert.match(guidance({stock:{awaiting:1}})[0].text,/Verifikasi dan simpan/);
+  const tasks=guidance({stock:{stocked:1,next_at:now+600},gsc:{...gsc,samples:[{slug:'old',result:'not_indexed'}]}});
+  assert.equal(tasks[0].next_at,now+600); assert.equal(tasks[0].action,'board');
+  assert.equal(tasks[1].slug,'old'); assert.equal(tasks[1].action,'console');
+});
+test('stale, denied and quota-limited inspections prioritize restoring evidence before interpreting URLs', () => {
+  const gsc={fresh:false,tracked:2,indexed:0,overdue:2,urls:[{result:'other_canonical',slug:'stale'}],samples:[]};
+  const denied=guidance({gsc,sync:{status:'access_denied',retry_at:now+3600}});
+  assert.equal(denied.length,1); assert.equal(denied[0].action,'console'); assert.equal(denied[0].next_at,now+3600);
+  assert.match(guidance({gsc,sync:{status:'rate_limited'}})[0].title,/percobaan ulang/);
+  assert.match(guidance({gsc,sync:{status:'auth_unavailable'}})[0].title,/otorisasi/);
+  assert.match(guidance({gsc,sync:{status:'ready'}})[0].title,/sinkronisasi/);
+});
+test('URL-specific tasks distinguish canonical issues, late evidence, pending checks and a healthy quota', () => {
+  const fresh={fresh:true,tracked:2,indexed:0,overdue:2,samples:[],urls:[
+    {slug:'sample-en',language:'en',result:'other_canonical',published_at:now-3*DAY},
+    {slug:'sample',language:'id',result:'not_indexed',published_at:now-3*DAY}
+  ]};
+  const issues=guidance({gsc:fresh});
+  assert.deepEqual(issues.map(t=>t.slug),['sample-en','sample']);
+  assert.match(issues[0].title,/kanonis/); assert.match(issues[1].title,/48 jam/);
+  assert.match(guidance({gsc:{...fresh,overdue:0,urls:[]}})[0].title,/dalam target/);
+  assert.match(guidance({gsc:{...fresh,indexed:2,overdue:0,urls:[]}})[0].text,/1 dari 3 hari/);
 });

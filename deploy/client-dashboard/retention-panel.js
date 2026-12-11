@@ -38,12 +38,28 @@ sheet.textContent += `
   .alpha-retention a{color:var(--primary,LinkText);overflow-wrap:anywhere}.alpha-retention td small{display:block}
   .alpha-retention .stock-pager{display:flex;align-items:center;gap:.55rem;margin:.5rem 0}.alpha-retention .stock-pager button{font:inherit;font-size:.8rem}
 `;
+sheet.textContent += `
+  .alpha-gsc-nav{box-sizing:border-box;display:flex;align-items:center;gap:.6rem;padding:.55rem 1.25rem;width:100%;border-left:3px solid transparent;color:rgba(255,255,255,.76);font:inherit;font-size:.82rem;text-decoration:none}
+  .alpha-gsc-nav .material-symbols-outlined{font-size:18px}.alpha-gsc-nav:hover,.alpha-gsc-nav:focus-visible{color:#fff;background:rgba(255,255,255,.08)}
+  .alpha-gsc-nav[aria-current=page]{color:#fff;background:rgba(255,255,255,.12);border-color:#60a5fa;font-weight:600}
+  html[data-alpha-gsc] .website-command-layout>main:not(.alpha-gsc-page){display:none!important}
+  html[data-alpha-gsc] .website-command-sidebar nav button{background:transparent!important;border-color:transparent!important;color:rgba(255,255,255,.7)!important;font-weight:400!important}
+  .alpha-retention.alpha-gsc-page{box-sizing:border-box;width:100%;max-width:75rem;margin:0 auto;padding:clamp(1rem,3vw,2rem);background:transparent;border:0}
+  .alpha-gsc-page h1{font-size:clamp(1.3rem,2.5vw,1.65rem);line-height:1.2;margin:0 0 .7rem}
+  .alpha-gsc-page h2{font-size:1.05rem;margin:0 0 .7rem}.alpha-gsc-page .alpha-gsc-actions{padding:1rem;margin:1rem 0;background:var(--surface);border:1px solid var(--border,#94a3b8);border-radius:.5rem}
+  .alpha-gsc-actions ol{padding-inline-start:1.35rem;margin:0}.alpha-gsc-actions li+li{margin-top:.8rem}.alpha-gsc-actions p{max-width:78ch}.alpha-gsc-actions a{display:inline-block;margin-right:.75rem;font-size:.84rem}
+  .alpha-gsc-page summary{font-weight:600;margin:.8rem 0 .35rem}
+  @media(max-width:767px){.alpha-gsc-nav{width:auto;min-height:44px;padding:.55rem .75rem;border-left:0;border-bottom:3px solid transparent;white-space:nowrap}}
+`;
 document.head.append(sheet);
 const views = new Map();
 async function api(id, options = {}, offset = 0) {
   const query = id ? '?item_id=' + id : offset ? '?offset=' + offset : '';
   const response = await fetch(endpoint + query, { credentials: 'same-origin', cache: 'no-store', ...options });
-  if (!response.ok) throw Error('Jadwal belum dapat dimuat (' + response.status + ').');
+  if (!response.ok) {
+    const error=Error('Jadwal belum dapat dimuat (' + response.status + ').');
+    error.status=response.status; throw error;
+  }
   return (await response.json()).data;
 }
 function settings(view, data) {
@@ -102,25 +118,54 @@ function article(row) {
   const a=el('a',row.slug); a.href='https://alphadigitalagency.id/blog/'+encodeURIComponent(row.slug);
   a.target='_blank'; a.rel='noopener noreferrer'; return a;
 }
-function gscPanel(data, expanded) {
-  const { gsc, sync, policy:p } = data;
-  const panel=block('Sinyal indeks Google Search Console');
-  const connection = sync.status==='ready' && !gsc.fresh ? 'Sinyal kedaluwarsa' : (statuses[sync.status]||'Belum tersedia');
-  panel.append(el('p', connection + ' · ' + (sync.property||'Properti Alpha belum terkonfirmasi') + ' · Respons GSC terakhir ' + stamp(sync.last_success)));
-  panel.append(stats([['URL publikasi dipantau',gsc.tracked],['Terindeks',gsc.indexed],['Menunggu indeks',gsc.tracked-gsc.indexed],['Melewati '+p.normal_hours+' jam',gsc.overdue]]));
-  panel.append(el('p',reasons[p.reason] || reasons.collecting));
+function gscAddress(active) {
+  const url=new URL(location.href);
+  if (active) url.searchParams.set('tab','gsc'); else url.searchParams.delete('tab');
+  url.hash='';
+  return url;
+}
+function taskList(tasks,property) {
+  const section=el('section'); section.className='alpha-gsc-actions';
+  section.append(el('h2','To-do'));
+  const list=el('ol');
+  for (const task of tasks) {
+    const li=el('li');
+    li.append(el('strong',task.title),el('p',task.text));
+    if (task.next_at) li.append(el('p','Jadwal paling awal '+stamp(task.next_at)+'.'));
+    if (task.slug) li.append(article(task));
+    if (task.action==='console') {
+      const link=el('a','Buka Search Console');
+      const url=new URL('https://search.google.com/search-console');
+      url.searchParams.set('resource_id',property==='sc-domain:alphadigitalagency.id' ? property : 'https://alphadigitalagency.id/');
+      link.href=url.href; link.target='_blank'; link.rel='noopener noreferrer'; li.append(link);
+    } else if (task.action==='board') {
+      const link=el('a','Buka Content Board'); link.href=gscAddress(false).href; link.dataset.alphaBoard=''; li.append(link);
+    }
+    list.append(li);
+  }
+  section.append(list); return section;
+}
+const languageLabel=value=>value ? String(value).toUpperCase() : 'Belum tercatat';
+function gscPanel(data) {
+  const { gsc, sync, policy:p }=data;
+  const panel=el('div');
+  const connection=sync.status==='ready' && !gsc.fresh ? 'Sinyal kedaluwarsa' : (statuses[sync.status]||'Belum tersedia');
+  panel.append(el('p',connection+' · '+(sync.property||'Properti Alpha belum terkonfirmasi')+' · Respons GSC terakhir '+stamp(sync.last_success)));
+  panel.append(stats([['URL publikasi dipantau',gsc.tracked],['Terindeks',gsc.indexed],['Menunggu indeks',gsc.tracked-gsc.indexed],['Melewati '+p.normal_hours+' jam',gsc.overdue],['Kuota harian',p.daily_limit+' artikel']]));
+  panel.append(el('p',reasons[p.reason]||reasons.collecting),taskList(gsc.tasks,sync.property));
   if (gsc.urls.length) {
-    const details=fold('inspections','Hasil URL Inspection per bahasa',expanded);
+    const details=fold('inspections','Hasil URL Inspection per bahasa',true);
     details.append(table(['Bahasa','URL','Status Google','Terakhir diperiksa','Waktu hingga terkonfirmasi'],gsc.urls.map(row=>[
-      row.language.toUpperCase(),article(row),results[row.result]||'Menunggu pemeriksaan pertama',stamp(row.last_checked),
+      languageLabel(row.language),article(row),results[row.result]||'Menunggu pemeriksaan pertama',stamp(row.last_checked),
       row.first_indexed!=null ? duration(row.first_indexed-row.published_at) : 'Menunggu'
     ]))); panel.append(details);
-  } else panel.append(el('p','Waktu menuju indeks akan terlihat setelah publikasi pertama dari gudang.'));
+  }
   if (gsc.samples.length) {
-    const details=fold('samples','Sampel URL yang sudah terbit',expanded || !gsc.urls.length);
-    details.append(table(['Bahasa','URL','Status Google','Diperiksa'],gsc.samples.map(row=>[
-      row.language.toUpperCase(),article(row),results[row.result]||'Belum dapat dipastikan',stamp(row.checked_at)
-    ]))); panel.append(details);
+    const details=fold('samples','Sampel URL yang sudah terbit',true);
+    details.append(el('p','Sampel menunjukkan status saat diperiksa. Waktu menuju indeks dihitung dari publikasi gudang.'),
+      table(['Bahasa','URL','Status Google','Diperiksa'],gsc.samples.map(row=>[
+        languageLabel(row.language),article(row),results[row.result]||'Belum dapat dipastikan',stamp(row.checked_at)
+      ]))); panel.append(details);
   }
   return panel;
 }
@@ -162,14 +207,16 @@ function display(view, data) {
     else if(item?.status==='needs_review') nodes.push(el('strong','Perlu ditinjau ulang'),el('p',item.note));
     view.box.hidden=!nodes.length;
   } else if(view.kind==='board'){
-    nodes.push(warehousePanel(view,data),gscPanel(data,false));
-  } else if(view.kind==='overview'){
-    nodes.push(gscPanel(data,true));
+    nodes.push(warehousePanel(view,data));
+  } else if(view.kind==='gsc'){
+    const contents=JSON.stringify([data.sync,data.gsc,p.reason,p.daily_limit,p.normal_hours]);
+    if (view.contents===contents) return;
+    nodes.push(gscPanel(data)); view.contents=contents;
   } else {
     const summary=block('Retention Schedule');
     summary.append(el('strong',today.used+' dari '+p.daily_limit+' artikel terbit hari ini (WITA) · '+today.queued+' di gudang.'),
       el('p',p.healthy_days+'/'+p.required_days+' hari kuota penuh dengan indeks kedua bahasa terkonfirmasi dalam '+p.normal_hours+' jam.'));
-    nodes.push(summary,gscPanel(data,false));
+    nodes.push(summary);
   }
   const folded=new Map([...view.body.querySelectorAll('[data-fold]')].map(n=>[n.dataset.fold,n.open]));
   for(const node of nodes) for(const d of node.querySelectorAll('[data-fold]')) if(folded.has(d.dataset.fold)) d.open=folded.get(d.dataset.fold);
@@ -184,7 +231,23 @@ async function refresh(view) {
     if (data.warehouse && view.offset && !data.warehouse.items.length) { view.offset=0; data=await api(view.id); }
     if (view.box.isConnected) display(view,data);
   }
-  catch (error) { if (view.kind !== 'inspector') view.body.textContent = error.message; }
+  catch (error) {
+    if (view.kind==='gsc' && view.box.isConnected) {
+      view.contents=null;
+      const denied=error.status===403, signedOut=error.status===401;
+      const status=el('p','Data indeks belum dapat dimuat.'); status.setAttribute('role','status');
+      const text=denied ? 'Minta pengelola dashboard memeriksa izin baca editorial akun ini, lalu muat ulang data.' :
+        signedOut ? 'Buka kembali dashboard dan masuk melalui Cloudflare Access untuk melihat sinyal indeks.' :
+        'Coba muat ulang data. Jika masih gagal, minta pengelola memeriksa layanan dashboard.';
+      const tasks=taskList([{title:signedOut ? 'Masuk kembali ke dashboard' : denied ? 'Periksa izin dashboard' : 'Muat ulang data indeks',text}]);
+      if (signedOut) {
+        const login=el('a','Buka kembali dashboard'); login.href=location.href; tasks.append(login);
+      } else {
+        const retry=el('button','Muat ulang data'); retry.type='button'; retry.addEventListener('click',()=>void refresh(view)); tasks.append(retry);
+      }
+      view.body.replaceChildren(status,tasks);
+    } else if (view.kind!=='inspector') view.body.textContent=error.message;
+  }
   finally { view.busy = false; }
 }
 function mount(kind, anchor, id) {
@@ -193,21 +256,99 @@ function mount(kind, anchor, id) {
   old?.box.remove();
   views.delete(kind);
   if (!anchor) return;
-  const box = el('section'); box.className = 'alpha-retention';
-  box.setAttribute('aria-label', ({board:'Gudang dan distribusi',overview:'Pengindeksan blog',inspector:'Status gudang',schedule:'Retention Schedule'})[kind]);
-  const body = el('div', 'Memuat jadwal…'); box.append(body);
+  const box=el(kind==='gsc' ? 'main' : 'section'); box.className='alpha-retention';
+  if (kind==='gsc') {
+    box.classList.add('alpha-gsc-page'); box.setAttribute('aria-labelledby','alpha-gsc-title');
+    const title=el('h1','Sinyal indeks Google Search Console'); title.id='alpha-gsc-title'; title.tabIndex=-1; box.append(title);
+  } else box.setAttribute('aria-label',({board:'Gudang dan distribusi',inspector:'Status gudang',schedule:'Retention Schedule'})[kind]);
+  const body=el('div',kind==='gsc' ? 'Memuat sinyal indeks…' : 'Memuat jadwal…'); box.append(body);
   if (kind === 'inspector') box.hidden = true;
   if (kind === 'inspector') anchor.prepend(box); else anchor.after(box);
   const view = { kind, anchor, id, box, body, offset:0 };
   views.set(kind, view); void refresh(view);
 }
+const sidebarSelector='.website-command-sidebar nav';
+const nativeKey=button=>button.querySelector('.material-symbols-outlined')?.textContent.trim();
+const nativeButton=(nav,key)=>[...nav.querySelectorAll('button')].find(b=>nativeKey(b)===key);
+const onGscPage=()=>new URL(location.href).searchParams.get('tab')==='gsc';
+let nativeTab='view_kanban', restoreTab=history.state?.alphaReturnTab;
+let previousTitle=null;
+function reflectLocation() {
+  const active=onGscPage();
+  document.documentElement.toggleAttribute('data-alpha-gsc',active);
+  if (active && previousTitle===null) { previousTitle=document.title; document.title='Sinyal indeks Google Search Console · Alpha Digital Agency'; }
+  else if (!active && previousTitle!==null) { document.title=previousTitle; previousTitle=null; }
+}
+function syncGscMenu() {
+  const nav=document.querySelector(sidebarSelector);
+  const main=nav?.closest('.website-command-layout')?.querySelector(':scope > main:not(.alpha-gsc-page)');
+  const active=onGscPage();
+  if (nav && main) {
+    let link=nav.querySelector('.alpha-gsc-nav');
+    if (!link) {
+      link=el('a'); link.className='alpha-gsc-nav';
+      const icon=el('span','manage_search'); icon.className='material-symbols-outlined'; icon.setAttribute('aria-hidden','true');
+      link.append(icon,'Indeks GSC');
+      const overview=nativeButton(nav,'dashboard');
+      if (overview) overview.after(link); else nav.append(link);
+    }
+    link.href=gscAddress(true).href;
+    if (active && !link.hasAttribute('aria-current')) {
+      link.setAttribute('aria-current','page');
+      if (window.matchMedia('(max-width:767px)').matches) {
+        const sidebar=nav.closest('.website-command-sidebar');
+        const item=link.getBoundingClientRect(), bounds=sidebar.getBoundingClientRect();
+        if (item.right>bounds.right) sidebar.scrollLeft+=item.right-bounds.right;
+        else if (item.left<bounds.left) sidebar.scrollLeft+=item.left-bounds.left;
+      }
+    } else if (!active) link.removeAttribute('aria-current');
+    if (!active && restoreTab) {
+      const key=restoreTab; restoreTab=null;
+      if (key!==nativeTab) nativeButton(nav,key)?.click();
+    }
+  }
+  mount('gsc',active ? main : null,0);
+  return active;
+}
+function changeGscPage(active,key) {
+  if (active) history.replaceState({...history.state,alphaReturnTab:nativeTab},'');
+  history.pushState({...history.state,alphaReturnTab:active ? null : key},'',gscAddress(active));
+  reflectLocation(); scan();
+}
+document.addEventListener('click',event=>{
+  if (event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const nav=document.querySelector(sidebarSelector);
+  if (!nav) return;
+  const link=event.target.closest?.('.alpha-gsc-nav');
+  if (link && nav.contains(link)) {
+    event.preventDefault();
+    if (!onGscPage()) changeGscPage(true);
+    document.getElementById('alpha-gsc-title')?.focus(); return;
+  }
+  if (event.target.closest?.('[data-alpha-board]') && onGscPage()) {
+    const board=nativeButton(nav,'view_kanban');
+    if (board) { event.preventDefault(); board.focus(); board.click(); }
+    return;
+  }
+  const button=event.target.closest?.('button');
+  if (button && nav.contains(button)) {
+    nativeTab=nativeKey(button); restoreTab=null;
+    if (onGscPage()) changeGscPage(false,nativeTab);
+    else if (history.state?.alphaReturnTab && history.state.alphaReturnTab!==nativeTab)
+      history.replaceState({...history.state,alphaReturnTab:nativeTab},'');
+  }
+},true);
+window.addEventListener('popstate',()=>{
+  restoreTab=history.state?.alphaReturnTab;
+  reflectLocation(); scan();
+});
+reflectLocation();
 function scan() {
+  if (syncGscMenu()) return;
   const heading = [...document.querySelectorAll('h2')].find(h => h.textContent.includes('Pillar Schedule & SEO Config'));
   mount('schedule', heading, 0);
   const board = document.querySelector('.content-board-shell[aria-labelledby]');
   mount('board',board?.querySelector('.content-board-heading'),0);
-  const overview=[...document.querySelectorAll('main h1')].find(h=>h.textContent.trim()==='Website Command Center');
-  mount('overview',overview?.parentElement?.parentElement?.parentElement,0);
   const inspector = board?.querySelector('.board-inspector');
   const select=inspector?.querySelector('.inspector-footer select');
   const option=select?.querySelector('option[value="publish_twins"]');
@@ -227,7 +368,10 @@ new MutationObserver(() => {
   if (!scheduled) { scheduled = true; requestAnimationFrame(() => { scheduled = false; scan(); }); }
 }).observe(document.body, { childList: true, subtree: true });
 scan();
-function refreshAll() { if (!document.hidden) for (const view of views.values()) void refresh(view); }
+function refreshAll() {
+  if (document.hidden) return;
+  for (const view of views.values()) if ((view.kind==='gsc')===onGscPage()) void refresh(view);
+}
 document.addEventListener('visibilitychange', refreshAll);
 document.addEventListener('change',event=>{ if(event.target.matches?.('.inspector-footer select')) requestAnimationFrame(scan); });
 document.addEventListener('click', event => {

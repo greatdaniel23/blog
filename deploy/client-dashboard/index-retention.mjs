@@ -173,6 +173,71 @@ export async function syncIndexRetention(env, getToken, fetcher = fetch) {
   }
 }
 
+const connectionTasks = {
+  waiting: ['Tunggu pemeriksaan pertama', 'Scheduler memeriksa antrean URL setiap 10 menit. Lihat waktu respons Google setelah pemeriksaan selesai.'],
+  auth_unavailable: ['Pulihkan otorisasi Google', 'Minta pengelola integrasi memperbarui otorisasi akun Google yang terhubung ke dashboard. Setelah itu, pastikan waktu respons GSC ikut diperbarui.'],
+  access_denied: ['Periksa akses ke properti Alpha', 'Buka Setelan → Pengguna dan izin di Search Console. Pastikan akun Google yang dipakai dashboard memiliki akses ke properti Alpha.'],
+  rate_limited: ['Tunggu percobaan ulang otomatis', 'Kuota API inspeksi Google sedang terbatas. Scheduler akan mencoba lagi setelah jeda.'],
+  provider_error: ['Pantau percobaan ulang', 'Pemeriksaan terakhir gagal. Jika kembali gagal sesudah percobaan berikutnya, minta pengelola memeriksa integrasi URL Inspection.'],
+  inconclusive: ['Periksa hasil di Inspeksi URL', 'Google belum memberi hasil yang pasti. Periksa URL terakhir di Search Console dan pantau percobaan ulang otomatis.']
+};
+
+export function indexingTasks({ policy, sync, gsc, stock, today, observedAt, canPublish }) {
+  const tasks = [];
+  if (!gsc.fresh) {
+    const [title,text] = connectionTasks[sync.status] || ['Periksa jadwal sinkronisasi', 'Minta pengelola memeriksa riwayat scheduler GSC dan waktu respons terakhir. Kuota akan dievaluasi kembali setelah ada data baru.'];
+    const task = { title, text };
+    if (['access_denied','inconclusive'].includes(sync.status)) task.action = 'console';
+    if (sync.retry_at > observedAt) task.next_at = sync.retry_at;
+    tasks.push(task);
+  }
+
+  if (!gsc.tracked) {
+    if (stock.stocked) {
+      tasks.push({ title:'Pantau distribusi pertama', text:'Pasangan artikel sudah siap di gudang. Kedua URL mulai diukur setelah scheduler menerbitkannya.',
+        action:'board', next_at:stock.next_at });
+    } else if (stock.awaiting) {
+      tasks.push({ title:'Selesaikan verifikasi akhir', text:canPublish ? 'Buka kartu yang menunggu verifikasi akhir di Content Board. Periksa kedua bahasa, lalu pilih “Verifikasi dan simpan ke gudang”.' :
+        'Minta editor yang berwenang memeriksa kedua bahasa dan menyimpan pasangan artikel ke gudang.', action:'board' });
+    } else if (stock.review) {
+      tasks.push({ title:'Tinjau ulang artikel di gudang', text:'Buka kartu yang perlu ditinjau ulang, periksa alasan yang tercatat, lalu verifikasi versi yang telah diperbaiki.', action:'board' });
+    } else {
+      tasks.push({ title:'Siapkan artikel pertama untuk dipantau', text:'Buka Content Board. Selesaikan QC dan ulasan editorial untuk satu pasangan Indonesia–Inggris, lalu simpan ke gudang. Pengukuran dimulai saat artikel terbit.', action:'board' });
+    }
+  }
+  if (!gsc.fresh) return tasks;
+
+  const canonical = gsc.urls.find(row => row.result === 'other_canonical' && row.first_indexed == null);
+  if (canonical) {
+    const version = ['id','en'].includes(canonical.language) ? ' versi '+canonical.language.toUpperCase() : '';
+    tasks.push({ title:'Periksa URL kanonis pilihan Google', text:'Di Inspeksi URL, bandingkan URL kanonis pilihan Google dengan URL artikel'+version+'. Jika berbeda dari tujuan artikel, periksa tag kanonis dan tautan internal versi tersebut.',
+      action:'console', slug:canonical.slug });
+  }
+  const row = gsc.urls.find(url => url.result !== 'other_canonical' && url.first_indexed == null && url.published_at + policy.normal_hours*HOUR <= observedAt);
+  if (gsc.overdue && (row || !canonical)) {
+    tasks.push({ title:'Periksa URL yang melewati '+policy.normal_hours+' jam', text:'Buka URL yang belum terkonfirmasi di Inspeksi URL. Lihat alasan pada bagian Pengindeksan halaman, lalu perbaiki kendala yang dilaporkan, misalnya noindex atau halaman yang tidak dapat diakses Google.',
+      action:'console', slug:row?.slug });
+  }
+  if (canonical || gsc.overdue) return tasks;
+
+  if (!gsc.tracked) {
+    const sample = gsc.samples.find(row => ['not_indexed','other_canonical'].includes(row.result));
+    if (sample) tasks.push({ title:'Periksa sampel artikel lama', text:'Buka Inspeksi URL untuk sampel ini dan tinjau status pengindeksan serta URL kanonis yang dipilih Google.',
+      action:'console', slug:sample.slug });
+    return tasks;
+  }
+  if (policy.reason === 'unconfirmed' && policy.overdue_urls > gsc.overdue) {
+    return [{ title:'Periksa kelengkapan URL pasangan', text:'Cocokkan kedua URL artikel yang terbit dari gudang dengan hasil inspeksi per bahasa. Jika satu versi belum tercatat, minta pengelola memeriksa pencatatan publikasinya.', action:'board' }];
+  }
+  if (gsc.indexed < gsc.tracked) {
+    return [{ title:'Pantau URL yang masih dalam target waktu', text:'Periksa kembali hasil per bahasa setelah pemeriksaan otomatis berikutnya. Target konfirmasi untuk setiap URL adalah '+policy.normal_hours+' jam sejak terbit.' }];
+  }
+  if (policy.last_raise_day === today || policy.reason === 'raised') {
+    return [{ title:'Siapkan stok sesuai kuota baru', text:'Kuota sekarang '+policy.daily_limit+' artikel per hari. Periksa kesiapan gudang dan pantau waktu indeks kedua bahasa pada tingkat ini.', action:'board' }];
+  }
+  return [{ title:'Lanjutkan distribusi sesuai kuota', text:'Jalankan jadwal '+policy.daily_limit+' artikel per hari. Saat ini '+policy.healthy_days+' dari '+policy.required_days+' hari kuota penuh memenuhi target indeks '+policy.normal_hours+' jam. Scheduler mengevaluasi kenaikan secara otomatis.' }];
+}
+
 const json = (value, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store' } });
 export async function retentionStatus(request, env, authenticate) {
   const edit = request.method === 'PUT';
@@ -194,7 +259,7 @@ export async function retentionStatus(request, env, authenticate) {
   const offset = Math.max(0, Math.min(1000000, Math.floor(Number(new URL(request.url).searchParams.get('offset'))) || 0));
   const [policy, sync, clock, item] = await Promise.all([
     db.prepare('SELECT * FROM blog_retention_policy WHERE id=1').first(),
-    db.prepare('SELECT status,property,last_attempt,last_success,probe_slug,probe_result,probe_at FROM blog_retention_sync WHERE id=1').first(),
+    db.prepare('SELECT status,property,last_attempt,last_success,retry_at,probe_slug,probe_result,probe_at FROM blog_retention_sync WHERE id=1').first(),
     db.prepare('SELECT * FROM blog_warehouse_clock').first(),
     id > 0 && Number.isSafeInteger(id) ? db.prepare('SELECT status,note,created_at FROM blog_retention_queue WHERE work_item_id=? ORDER BY rowid DESC LIMIT 1').bind(id).first() : null
   ]);
@@ -217,9 +282,9 @@ export async function retentionStatus(request, env, authenticate) {
     db.prepare(`SELECT p.language,s.slug,s.result,s.checked_at,s.property FROM blog_warehouse_gsc_sample s JOIN posts p ON p.id=s.post_id
       WHERE p.is_published=1 AND p.slug=s.slug ORDER BY s.checked_at DESC,p.language DESC LIMIT 6`).all()
   ]);
-  return json({ data: { policy, sync, today: { day:clock.local_day, used:clock.used, queued:counts.stocked }, item, can_configure:canConfigure,
-    warehouse:{ ...counts,...production,items:inventory.results,offset,page_size:pageSize,interval_seconds:clock.interval_seconds,
-      next_at:counts.stocked ? clock.next_tick_at : null },
-    gsc:{ ...totals,fresh:sync.status==='ready' && sync.last_success>=clock.observed_at-30*HOUR,urls:signals.results,samples:samples.results }
-  } });
+  const warehouse = { ...counts,...production,items:inventory.results,offset,page_size:pageSize,interval_seconds:clock.interval_seconds,
+    next_at:counts.stocked ? clock.next_tick_at : null };
+  const gsc = { ...totals,fresh:sync.status==='ready' && sync.last_success>=clock.observed_at-30*HOUR,urls:signals.results,samples:samples.results };
+  gsc.tasks = indexingTasks({ policy, sync, gsc, stock:warehouse, today:clock.local_day, observedAt:clock.observed_at, canPublish:canConfigure });
+  return json({ data: { policy, sync, today: { day:clock.local_day, used:clock.used, queued:counts.stocked }, item, can_configure:canConfigure, warehouse, gsc } });
 }
