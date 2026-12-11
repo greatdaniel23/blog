@@ -15,7 +15,8 @@ interface StaticRouteConfig {
 
 const STATIC_ROUTES: StaticRouteConfig[] = [
   { path: '/marketing-lab', changefreq: 'monthly', priority: '0.6', lang: 'id' },
-  { path: "/consultation", changefreq: "weekly", priority: "0.6", lang: "id" },
+  { path: "/consultation", changefreq: "weekly", priority: "0.6", altPath: "/en/consultation", lang: "id" },
+  { path: "/en/consultation", changefreq: "weekly", priority: "0.6", altPath: "/consultation", lang: "en" },
   { path: "/demo/ai-agent", changefreq: "weekly", priority: "0.6", altPath: "/en/demo/ai-agent", lang: "id" },
   { path: "/demo/speed", changefreq: "weekly", priority: "0.6", altPath: "/en/demo/speed", lang: "id" },
   { path: "/en/demo/ai-agent", changefreq: "weekly", priority: "0.6", altPath: "/demo/ai-agent", lang: "en" },

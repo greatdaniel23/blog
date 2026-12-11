@@ -31,12 +31,12 @@ function checkRepository() {
 
 async function checkServer(port) {
   assert.ok(/^\d+$/.test(port) && Number(port) > 0 && Number(port) <= 65535, 'Expected a local TCP port');
-  async function get(path) {
+  async function get(path, expectedStatus = 200) {
     const response = await fetch(`http://127.0.0.1:${port}${path}`, {
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(15000),
     });
-    assert.equal(response.status, 200, `${path} returned HTTP ${response.status}`);
+    assert.equal(response.status, expectedStatus, `${path} returned HTTP ${response.status}`);
     return response;
   }
 
@@ -52,6 +52,22 @@ async function checkServer(port) {
   const path = `/blog/${encodeURIComponent(posts[0].slug)}`;
   assert.ok(feed.includes(path + '</link>') || feed.includes(path + '/</link>'), 'Latest published post missing from RSS');
   console.log(`PASS  Marketing Lab page, ${posts.length} published posts from D1, and RSS`);
+
+  const legacy = '/blog/revpar-adr-occupancy-3-angka-yang-menentukan-revenue-hotel-anda-en';
+  const canonical = '/blog/revpar-adr-occupancy-3-numbers-that-determine-your-hotel-revenue-en';
+  for (const path of [legacy, '/en' + legacy, '/en' + legacy + '/']) {
+    const response = await get(path + '?utm_source=gsc', 301);
+    const location = response.headers.get('location');
+    assert.ok(location, 'Redirect must include a Location header');
+    assert.equal(new URL(location, response.url).href, new URL(canonical + '?utm_source=gsc', response.url).href);
+  }
+  await get('/en/blog');
+  await get('/en/blog/missing-article-for-routing-test', 404);
+  const consultation = await (await get('/en/consultation')).text();
+  assert.match(consultation, /<html\b[^>]*\blang="en"/);
+  assert.ok(consultation.includes('href="https://alphadigitalagency.id/en/consultation"'));
+  assert.match(consultation, /Tell us where your hospitality business needs momentum/);
+  console.log('PASS  RevPAR redirects, tracking parameters, English blog and consultation, and genuine 404');
 }
 
 const [mode, port = '4321', ...extra] = process.argv.slice(2);
