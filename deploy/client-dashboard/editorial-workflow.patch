@@ -1,0 +1,88 @@
+--- a/index.js
++++ b/index.js
+@@ -1,6 +1,8 @@
+ import { retentionStatus, syncIndexRetention } from "./index-retention.mjs";
+ import { authorizePublication, dispatchPublications, matchesReceipt } from "./retention-publish.mjs";
+ import retentionPanel from "./retention-panel.source.txt";
++import editorialNavigation from "./editorial-navigation.source.txt";
++import editorialStyles from "./editorial-workflow.css.txt";
+ import {handleDanielRewrite, rewriteState, assertReviewedRewrite} from "./daniel-rewrite.mjs";
+ import { readDiscovery, syncBlogConversion } from "./blog-discovery.mjs";
+ import discoveryPanel from "./blog-discovery-panel.source.txt";
+@@ -5411,14 +5413,22 @@
+   if (!env.BLOG_DB) return errorResponse("DB_ERROR", "BLOG_DB not configured", void 0, 500);
+   const url = new URL(request.url);
+   const month = url.searchParams.get("month") || (/* @__PURE__ */ new Date()).toISOString().slice(0, 7);
++  const alpha = url.hostname === "website.alphadigitalagency.id";
++  if (alpha) {
++    const access = authenticateEditorialRequest(request, env, "read:editorial");
++    if (!access.authorized) return access.response;
++  }
++  const postDate = alpha ? "date(CASE WHEN is_published=1 THEN pub_date ELSE created_at END,'+8 hours')" : "pub_date";
++  const postSource = alpha ? "CASE WHEN is_published=1 THEN 'published' ELSE 'draft' END" : "'published'";
++  const queueDate = alpha ? "date(q.created_at,'+8 hours')" : "q.created_at";
+   try {
+     const [postRows, queueRows] = await Promise.all([
+       env.BLOG_DB.prepare(
+-        `SELECT id, slug, title, pub_date, is_published, language, 'published' as source
+-         FROM posts WHERE pub_date LIKE ? ORDER BY pub_date ASC`
++        `SELECT id, slug, title, ${postDate} as pub_date, is_published, language, ${postSource} as source
++         FROM posts WHERE ${postDate} LIKE ? ORDER BY pub_date ASC`
+       ).bind(`${month}%`).all(),
+       env.BLOG_DB.prepare(
+-        `SELECT q.id, q.blog_id as slug, q.keyword as title, q.created_at as pub_date,
++        `SELECT q.id, q.blog_id as slug, q.keyword as title, ${queueDate} as pub_date,
+                 0 as is_published, 'id' as language, 'planned' as source,
+                 q.pillar_id, q.pillar, q.status, q.scout_notes,
+                 COALESCE(p.title, q.pillar) as pillar_title,
+@@ -5426,7 +5436,7 @@
+          FROM keyword_queue q
+          LEFT JOIN core_seo_pillars p ON (q.pillar_id = p.pillar_id OR q.pillar = p.pillar_id)
+          LEFT JOIN pillar_config pc ON (q.pillar_id = pc.pillar_id OR q.pillar = pc.pillar_id)
+-         WHERE q.status IN ('pending','drafting') AND q.created_at LIKE ?
++         WHERE q.status IN ('pending','drafting') AND ${queueDate} LIKE ?
+          ORDER BY q.created_at ASC`
+       ).bind(`${month}%`).all()
+     ]);
+@@ -5659,7 +5669,11 @@
+     clauses.push("w.pillar_id=?");
+     bindings.push(pillar);
+   }
+-  if (q) {
++  const alphaCard = url.hostname === "website.alphadigitalagency.id" && /^CW-(\d+)$/i.exec(q?.trim() || "");
++  if (alphaCard) {
++    clauses.push("w.id=?");
++    bindings.push(alphaCard[1]);
++  } else if (q) {
+     clauses.push("(w.primary_query LIKE ? OR w.source_ref LIKE ?)");
+     bindings.push(`%${q}%`, `%${q}%`);
+   }
+@@ -6521,7 +6535,7 @@
+     const url = new URL(request.url);
+     const path = url.pathname;
+     if (["website.alphadigitalagency.id", "website.hireklame.com"].includes(url.hostname) && path === "/") {
+-      return Response.redirect(url.origin + "/website", 302);
++      return Response.redirect(url.origin + "/website" + (url.hostname === "website.alphadigitalagency.id" ? url.search : ""), 302);
+     }
+     if (url.hostname === "crm.alphadigitalagency.id" && path === "/") {
+       return Response.redirect(url.origin + "/crm", 302);
+@@ -6537,6 +6551,10 @@
+     const req = edgeAuth.email ? new Request(request, { headers: { ...Object.fromEntries(request.headers.entries()), "Cf-Access-Authenticated-User": edgeAuth.email } }) : request;
+     if (url.hostname === "website.alphadigitalagency.id") {
+       if (path === "/api/website/retention-schedule") return retentionStatus(req,env,authenticateEditorialRequest);
++      if (request.method === "GET" && (path === "/assets/editorial-navigation.js" || path === "/assets/editorial-workflow.css")) {
++        const css = path.endsWith(".css");
++        return new Response(css ? editorialStyles : editorialNavigation,{headers:{"Content-Type":(css ? "text/css" : "text/javascript")+"; charset=utf-8","Cache-Control":"private, no-cache","X-Content-Type-Options":"nosniff"}});
++      }
+       if (path === "/assets/alpha-retention-schedule.js" && request.method === "GET") {
+         return new Response(retentionPanel,{headers:{"Content-Type":"text/javascript; charset=utf-8","Cache-Control":"private, no-cache","X-Content-Type-Options":"nosniff"}});
+       }
+@@ -6575,7 +6593,7 @@
+         const shell = await serveSpaRequest(new Request(req, { headers }), env);
+         if (!shell.ok || !shell.headers.get("Content-Type")?.includes("text/html")) return shell;
+         const page = new HTMLRewriter().on("head", { element(head) {
+-          head.append('<script type="module" src="/assets/alpha-blog-discovery.js"></script><script type="module" src="/assets/alpha-content-board-actions.js"></script><script type="module" src="/assets/alpha-retention-schedule.js"></script>', { html: true });
++          head.append('<link rel="stylesheet" href="/assets/editorial-workflow.css"><script type="module" src="/assets/alpha-blog-discovery.js"></script><script type="module" src="/assets/alpha-content-board-actions.js"></script><script type="module" src="/assets/alpha-retention-schedule.js"></script>', { html: true });
+         } }).transform(shell);
+         page.headers.set("Cache-Control", "private, no-store");
+         page.headers.delete("ETag");

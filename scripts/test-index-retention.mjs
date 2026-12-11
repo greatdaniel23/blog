@@ -267,7 +267,7 @@ test('dashboard distinguishes real control samples from timed URL evidence and s
   assert.equal(data.gsc.tracked,0);assert.equal(data.gsc.samples.length,0);
   sql.exec("INSERT INTO blog_warehouse_gsc_sample VALUES(9,'old','indexed',unixepoch(),'https://alphadigitalagency.id/')");
   data=await response();assert.equal(data.gsc.samples[0].result,'indexed');assert.equal(data.gsc.indexed,0);
-  assert.ok(data.gsc.tasks.some(task => task.title==='Pantau distribusi pertama' && task.action==='board'));
+  assert.ok(data.gsc.tasks.some(task => task.title==='Pantau distribusi pertama' && task.action==='distribution'));
   assert.equal(data.warehouse.items[0].state,'pending');assert.equal(data.gsc.fresh,false);
 });
 test('weekly production counts each bilingual story once and includes standalone posts', async () => {
@@ -294,7 +294,7 @@ test('guidance for the first release uses stock and editorial permissions, separ
   assert.match(guidance({stock:{awaiting:1},canPublish:false})[0].text,/Minta editor/);
   assert.match(guidance({stock:{awaiting:1}})[0].text,/Verifikasi dan simpan/);
   const tasks=guidance({stock:{stocked:1,next_at:now+600},gsc:{...gsc,samples:[{slug:'old',result:'not_indexed'}]}});
-  assert.equal(tasks[0].next_at,now+600); assert.equal(tasks[0].action,'board');
+  assert.equal(tasks[0].next_at,now+600); assert.equal(tasks[0].action,'distribution');
   assert.equal(tasks[1].slug,'old'); assert.equal(tasks[1].action,'console');
 });
 test('stale, denied and quota-limited inspections prioritize restoring evidence before interpreting URLs', () => {
@@ -315,4 +315,30 @@ test('URL-specific tasks distinguish canonical issues, late evidence, pending ch
   assert.match(issues[0].title,/kanonis/); assert.match(issues[1].title,/48 jam/);
   assert.match(guidance({gsc:{...fresh,overdue:0,urls:[]}})[0].title,/dalam target/);
   assert.match(guidance({gsc:{...fresh,indexed:2,overdue:0,urls:[]}})[0].text,/1 dari 3 hari/);
+});
+
+test('workflow screens count all active cards, filter inventory, and record only actual warehouse dispatches', async () => {
+  const {db,sql,hooks,authorize}=queueFixture();
+  const read=async query=>(await (await retentionStatus(new Request('https://website.alphadigitalagency.id/api/website/retention-schedule?'+query),
+    {BLOG_DB:db},()=>({authorized:true}))).json()).data;
+  sql.exec("INSERT INTO content_work_items(id,stage,version,primary_query) VALUES(40,'BLOCKED',1,'Blocked story'),(41,'DRAFT_BUILDING',1,'Draft'),(42,'REJECTED',1,'Discarded')");
+  const overview=await read('screen=overview');
+  assert.equal(overview.overview.active,2);
+  assert.equal(overview.overview.blocked,1);
+  assert.equal(overview.overview.blocked_id,40);
+  assert.deepEqual(overview.overview.recent.map(row=>row.slug),['old']);
+  assert.equal((await read('screen=distribution')).distribution.total,0);
+  await authorize(1,'workflow-release');
+  const inventory=await read('screen=warehouse&state=awaiting');
+  assert.equal(inventory.warehouse.stocked,1);
+  assert.deepEqual(inventory.warehouse.items.map(row=>row.work_item_id),[2]);
+  assert.equal((await read('screen=warehouse&state=pending')).warehouse.items[0].work_item_id,1);
+  assert.equal((await read('screen=distribution')).distribution.total,0);
+  await dispatchPublications(db,hooks);
+  const released=await read('screen=distribution');
+  assert.equal(released.distribution.total,1);
+  assert.equal(released.distribution.items[0].id_slug,'first');
+  assert.equal(released.distribution.items[0].en_slug,'first-en');
+  assert.equal((await read('screen=distribution&offset=12')).distribution.items.length,0);
+  assert.equal((await read('screen=warehouse&state=pending')).warehouse.items.length,0);
 });

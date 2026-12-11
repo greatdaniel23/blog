@@ -195,14 +195,14 @@ export function indexingTasks({ policy, sync, gsc, stock, today, observedAt, can
   if (!gsc.tracked) {
     if (stock.stocked) {
       tasks.push({ title:'Pantau distribusi pertama', text:'Pasangan artikel sudah siap di gudang. Kedua URL mulai diukur setelah scheduler menerbitkannya.',
-        action:'board', next_at:stock.next_at });
+        action:'distribution', next_at:stock.next_at });
     } else if (stock.awaiting) {
-      tasks.push({ title:'Selesaikan verifikasi akhir', text:canPublish ? 'Buka kartu yang menunggu verifikasi akhir di Content Board. Periksa kedua bahasa, lalu pilih “Verifikasi dan simpan ke gudang”.' :
-        'Minta editor yang berwenang memeriksa kedua bahasa dan menyimpan pasangan artikel ke gudang.', action:'board' });
+      tasks.push({ title:'Selesaikan verifikasi akhir', text:canPublish ? 'Buka kartu yang menunggu verifikasi akhir di Gudang. Periksa kedua bahasa, lalu pilih “Verifikasi dan simpan ke gudang”.' :
+        'Minta editor yang berwenang memeriksa kedua bahasa dan menyimpan pasangan artikel ke gudang.', action:'warehouse',state:'awaiting' });
     } else if (stock.review) {
-      tasks.push({ title:'Tinjau ulang artikel di gudang', text:'Buka kartu yang perlu ditinjau ulang, periksa alasan yang tercatat, lalu verifikasi versi yang telah diperbaiki.', action:'board' });
+      tasks.push({ title:'Tinjau ulang artikel di gudang', text:'Buka kartu yang perlu ditinjau ulang, periksa alasan yang tercatat, lalu verifikasi versi yang telah diperbaiki.', action:'warehouse',state:'needs_review' });
     } else {
-      tasks.push({ title:'Siapkan artikel pertama untuk dipantau', text:'Buka Content Board. Selesaikan QC dan ulasan editorial untuk satu pasangan Indonesia–Inggris, lalu simpan ke gudang. Pengukuran dimulai saat artikel terbit.', action:'board' });
+      tasks.push({ title:'Siapkan artikel pertama untuk dipantau', text:'Buka papan Produksi & QC. Selesaikan QC dan ulasan editorial untuk satu pasangan Indonesia–Inggris, lalu simpan ke gudang. Pengukuran dimulai saat artikel terbit.', action:'board' });
     }
   }
   if (!gsc.fresh) return tasks;
@@ -227,18 +227,43 @@ export function indexingTasks({ policy, sync, gsc, stock, today, observedAt, can
     return tasks;
   }
   if (policy.reason === 'unconfirmed' && policy.overdue_urls > gsc.overdue) {
-    return [{ title:'Periksa kelengkapan URL pasangan', text:'Cocokkan kedua URL artikel yang terbit dari gudang dengan hasil inspeksi per bahasa. Jika satu versi belum tercatat, minta pengelola memeriksa pencatatan publikasinya.', action:'board' }];
+    return [{ title:'Periksa kelengkapan URL pasangan', text:'Cocokkan kedua URL artikel yang terbit dari gudang dengan hasil inspeksi per bahasa. Jika satu versi belum tercatat, minta pengelola memeriksa pencatatan publikasinya.', action:'distribution' }];
   }
   if (gsc.indexed < gsc.tracked) {
     return [{ title:'Pantau URL yang masih dalam target waktu', text:'Periksa kembali hasil per bahasa setelah pemeriksaan otomatis berikutnya. Target konfirmasi untuk setiap URL adalah '+policy.normal_hours+' jam sejak terbit.' }];
   }
   if (policy.last_raise_day === today || policy.reason === 'raised') {
-    return [{ title:'Siapkan stok sesuai kuota baru', text:'Kuota sekarang '+policy.daily_limit+' artikel per hari. Periksa kesiapan gudang dan pantau waktu indeks kedua bahasa pada tingkat ini.', action:'board' }];
+    return [{ title:'Siapkan stok sesuai kuota baru', text:'Kuota sekarang '+policy.daily_limit+' artikel per hari. Periksa kesiapan gudang dan pantau waktu indeks kedua bahasa pada tingkat ini.', action:'warehouse' }];
   }
   return [{ title:'Lanjutkan distribusi sesuai kuota', text:'Jalankan jadwal '+policy.daily_limit+' artikel per hari. Saat ini '+policy.healthy_days+' dari '+policy.required_days+' hari kuota penuh memenuhi target indeks '+policy.normal_hours+' jam. Scheduler mengevaluasi kenaikan secara otomatis.' }];
 }
 
 const json = (value, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store' } });
+async function workflowOverview(db) {
+  const [production, recent] = await Promise.all([
+    db.prepare(`SELECT count(*) AS active, count(*) FILTER (WHERE stage='BLOCKED') AS blocked,
+      min(id) FILTER (WHERE stage='BLOCKED') AS blocked_id
+      FROM content_work_items WHERE stage NOT IN ('PUBLISHED','MEASURING','REJECTED','READY_TO_PUBLISH')`).first(),
+    db.prepare(`SELECT title,slug,language,date(pub_date,'+8 hours') AS pub_date FROM posts p WHERE is_published=1
+      ORDER BY p.pub_date DESC,id DESC LIMIT 5`).all()
+  ]);
+  return { ...production, recent:recent.results };
+}
+
+async function dispatchHistory(db, limit, offset) {
+  const [count, rows] = await Promise.all([
+    db.prepare("SELECT count(*) AS total FROM blog_warehouse_dispatch d JOIN blog_retention_queue q USING(request_id) WHERE q.status='released'").first(),
+    db.prepare(`SELECT q.work_item_id,d.dispatched_at,coalesce(p.title,w.primary_query) AS title,
+      CASE WHEN p.is_published=1 THEN p.slug END AS id_slug,
+      CASE WHEN twin.is_published=1 THEN twin.slug END AS en_slug
+      FROM blog_warehouse_dispatch d JOIN blog_retention_queue q USING(request_id)
+      JOIN content_work_items w ON w.id=q.work_item_id
+      LEFT JOIN posts p ON p.id=q.id_post_id LEFT JOIN posts twin ON twin.id=q.en_post_id
+      WHERE q.status='released' ORDER BY d.dispatched_at DESC,d.tick DESC LIMIT ? OFFSET ?`).bind(limit,offset).all()
+  ]);
+  return { ...count, items:rows.results, page_size:limit, offset };
+}
+
 export async function retentionStatus(request, env, authenticate) {
   const edit = request.method === 'PUT';
   if (!edit && request.method !== 'GET') return json({ error: 'Metode tidak tersedia.' }, 405);
@@ -255,8 +280,11 @@ export async function retentionStatus(request, env, authenticate) {
     await db.prepare(`UPDATE blog_retention_policy SET normal_hours=?,required_days=?,evaluated_at=NULL,
       reason='collecting',healthy_days=0 WHERE id=1 AND (normal_hours<>? OR required_days<>?)`).bind(hours, days, hours, days).run();
   }
-  const id = Number(new URL(request.url).searchParams.get('item_id'));
-  const offset = Math.max(0, Math.min(1000000, Math.floor(Number(new URL(request.url).searchParams.get('offset'))) || 0));
+  const params = new URL(request.url).searchParams;
+  const id = Number(params.get('item_id'));
+  const offset = Math.max(0, Math.min(1000000, Math.floor(Number(params.get('offset'))) || 0));
+  const screen = params.get('screen');
+  const state = ['pending','awaiting','needs_review'].includes(params.get('state')) ? params.get('state') : null;
   const [policy, sync, clock, item] = await Promise.all([
     db.prepare('SELECT * FROM blog_retention_policy WHERE id=1').first(),
     db.prepare('SELECT status,property,last_attempt,last_success,retry_at,probe_slug,probe_result,probe_at FROM blog_retention_sync WHERE id=1').first(),
@@ -265,12 +293,23 @@ export async function retentionStatus(request, env, authenticate) {
   ]);
   const canConfigure = authenticate(request, env, 'publish:editorial').authorized;
   if (id > 0) return json({ data: { policy, sync, today: { day: clock.local_day, used: clock.used }, item, can_configure: canConfigure } });
+  if (screen==='settings') {
+    const [usage, pending] = await Promise.all([
+      db.prepare(`SELECT max(unixepoch(created_at)) AS last_preview, count(*) AS previews,
+        count(applied_at) AS applied FROM content_daniel_rewrites`).first(),
+      db.prepare("SELECT count(*) AS waiting,min(id) AS next_id FROM content_work_items WHERE stage='DANIEL_REVIEW'").first()
+    ]);
+    return json({ data: { ai:{ bound:Boolean(env.AI),...usage,...pending },can_configure:canConfigure } });
+  }
   const pageSize = 12;
-  const [counts, inventory, production, totals, signals, samples] = await Promise.all([
+  const [counts, inventory, production, totals, signals, samples, overview, distribution] = await Promise.all([
     db.prepare(`SELECT count(*) AS total,count(*) FILTER(WHERE state='pending') AS stocked,
-      count(*) FILTER(WHERE state='awaiting') AS awaiting,count(*) FILTER(WHERE state='needs_review') AS review FROM blog_warehouse_inventory`).first(),
+      count(*) FILTER(WHERE state='awaiting') AS awaiting,count(*) FILTER(WHERE state='needs_review') AS review,
+      min(retry_at) FILTER(WHERE state='pending') AS earliest_retry FROM blog_warehouse_inventory`).first(),
     db.prepare(`SELECT work_item_id,title,state,created_at,note,retry_at FROM blog_warehouse_inventory
-      ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'needs_review' THEN 1 ELSE 2 END,created_at,queue_order,work_item_id LIMIT ? OFFSET ?`).bind(pageSize,offset).all(),
+      WHERE (? IS NULL OR state=?)
+      ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'needs_review' THEN 1 ELSE 2 END,created_at,queue_order,work_item_id LIMIT ? OFFSET ?`)
+      .bind(state,state,pageSize,screen==='distribution' ? 0 : offset).all(),
     db.prepare('SELECT coalesce(sum(posts_per_week),0) AS weekly_target FROM pillar_config WHERE is_active=1 AND posts_per_week>0').first(),
     db.prepare(`SELECT count(*) AS tracked,count(u.first_indexed) AS indexed,
       count(*) FILTER(WHERE u.first_indexed IS NULL AND r.published_at+?<=?) AS overdue
@@ -280,11 +319,16 @@ export async function retentionStatus(request, env, authenticate) {
       WHERE r.eligible=1 ORDER BY (u.first_indexed IS NULL AND r.published_at+?<=?) DESC,r.published_at DESC,r.story_id,p.language DESC LIMIT 12`)
       .bind(policy.normal_hours*HOUR,clock.observed_at).all(),
     db.prepare(`SELECT p.language,s.slug,s.result,s.checked_at,s.property FROM blog_warehouse_gsc_sample s JOIN posts p ON p.id=s.post_id
-      WHERE p.is_published=1 AND p.slug=s.slug ORDER BY s.checked_at DESC,p.language DESC LIMIT 6`).all()
+      WHERE p.is_published=1 AND p.slug=s.slug ORDER BY s.checked_at DESC,p.language DESC LIMIT 6`).all(),
+    screen==='overview' ? workflowOverview(db) : null,
+    screen==='distribution' ? dispatchHistory(db,pageSize,offset) : null
   ]);
-  const warehouse = { ...counts,...production,items:inventory.results,offset,page_size:pageSize,interval_seconds:clock.interval_seconds,
-    next_at:counts.stocked ? clock.next_tick_at : null };
+  const { earliest_retry, ...inventoryCounts } = counts;
+  const warehouse = { ...inventoryCounts,...production,items:inventory.results,offset:screen==='distribution' ? 0 : offset,
+    page_size:pageSize,interval_seconds:clock.interval_seconds,
+    next_at:counts.stocked ? Math.max(clock.next_tick_at,Math.ceil((earliest_retry || 0)/600)*600) : null };
   const gsc = { ...totals,fresh:sync.status==='ready' && sync.last_success>=clock.observed_at-30*HOUR,urls:signals.results,samples:samples.results };
   gsc.tasks = indexingTasks({ policy, sync, gsc, stock:warehouse, today:clock.local_day, observedAt:clock.observed_at, canPublish:canConfigure });
-  return json({ data: { policy, sync, today: { day:clock.local_day, used:clock.used, queued:counts.stocked }, item, can_configure:canConfigure, warehouse, gsc } });
+  return json({ data: { policy, sync, today: { day:clock.local_day, used:clock.used, queued:counts.stocked }, item, can_configure:canConfigure,
+    warehouse, gsc, ...(overview && {overview}), ...(distribution && {distribution}) } });
 }

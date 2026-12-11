@@ -1,3 +1,6 @@
+import { journeyCards } from './alpha-blog-discovery.js';
+import { el, routeLink, startEditorial, stockStates, workId } from './editorial-navigation.js';
+
 const endpoint = '/api/website/retention-schedule';
 const reasons = {
   collecting: 'Menunggu hari dengan kuota penuh dan konfirmasi indeks kedua versi.',
@@ -16,365 +19,372 @@ const statuses = {
 const stamp = seconds => seconds ? new Intl.DateTimeFormat('id-ID', {
   timeZone: 'Asia/Makassar', dateStyle: 'short', timeStyle: 'short'
 }).format(new Date(seconds * 1000)) + ' WITA' : 'Belum ada';
-const el = (tag, content) => {
-  const node = document.createElement(tag);
-  if (content != null) node.textContent = content;
-  return node;
-};
-const sheet = el('style');
-sheet.textContent = `
-  .alpha-retention{padding:.9rem 1rem;border:1px solid var(--border,#94a3b8);border-radius:.5rem;margin:0 0 1rem;color:inherit;background:var(--surface,transparent)}
-  .alpha-retention h3{font-size:.98rem;margin:0 0 .55rem}.alpha-retention p{font-size:.84rem;margin:.35rem 0;line-height:1.45}
-  .alpha-retention summary{cursor:pointer;font-size:.83rem;margin-top:.65rem}.alpha-retention form{display:flex;flex-wrap:wrap;align-items:end;gap:.65rem;margin:.7rem 0}
-  .alpha-retention label{display:grid;gap:.2rem;font-size:.8rem}.alpha-retention input{max-width:7rem;padding:.35rem;color:inherit;background:transparent;border:1px solid var(--border,#94a3b8);border-radius:.25rem}
-  .alpha-retention button{padding:.35rem .7rem;cursor:pointer}.alpha-retention [role=status]{font-size:.8rem}
-`;
-sheet.textContent += `
-  .alpha-retention{min-width:0}.alpha-retention [data-block]+[data-block]{border-top:1px solid var(--border,#94a3b8);margin-top:.85rem;padding-top:.85rem}
-  .alpha-retention dl{display:flex;gap:.6rem 1.4rem;flex-wrap:wrap;margin:.45rem 0}.alpha-retention dl div{display:grid;gap:.1rem}
-  .alpha-retention dt,.alpha-retention small{font-size:.75rem;color:var(--muted,inherit)}.alpha-retention dd{margin:0;font-weight:650}
-  .alpha-retention .stock-scroll{overflow-x:auto;max-width:100%}.alpha-retention table{width:100%;border-collapse:collapse;font-size:.8rem}
-  .alpha-retention th,.alpha-retention td{text-align:start;padding:.35rem .55rem .35rem 0;border-bottom:1px solid var(--border,#94a3b8);vertical-align:top}
-  .alpha-retention a{color:var(--primary,LinkText);overflow-wrap:anywhere}.alpha-retention td small{display:block}
-  .alpha-retention .stock-pager{display:flex;align-items:center;gap:.55rem;margin:.5rem 0}.alpha-retention .stock-pager button{font:inherit;font-size:.8rem}
-`;
-sheet.textContent += `
-  .alpha-gsc-nav{box-sizing:border-box;display:flex;align-items:center;gap:.6rem;padding:.55rem 1.25rem;width:100%;border-left:3px solid transparent;color:rgba(255,255,255,.76);font:inherit;font-size:.82rem;text-decoration:none}
-  .alpha-gsc-nav .material-symbols-outlined{font-size:18px}.alpha-gsc-nav:hover,.alpha-gsc-nav:focus-visible{color:#fff;background:rgba(255,255,255,.08)}
-  .alpha-gsc-nav[aria-current=page]{color:#fff;background:rgba(255,255,255,.12);border-color:#60a5fa;font-weight:600}
-  html[data-alpha-gsc] .website-command-layout>main:not(.alpha-gsc-page){display:none!important}
-  html[data-alpha-gsc] .website-command-sidebar nav button{background:transparent!important;border-color:transparent!important;color:rgba(255,255,255,.7)!important;font-weight:400!important}
-  .alpha-retention.alpha-gsc-page{box-sizing:border-box;width:100%;max-width:75rem;margin:0 auto;padding:clamp(1rem,3vw,2rem);background:transparent;border:0}
-  .alpha-gsc-page h1{font-size:clamp(1.3rem,2.5vw,1.65rem);line-height:1.2;margin:0 0 .7rem}
-  .alpha-gsc-page h2{font-size:1.05rem;margin:0 0 .7rem}.alpha-gsc-page .alpha-gsc-actions{padding:1rem;margin:1rem 0;background:var(--surface);border:1px solid var(--border,#94a3b8);border-radius:.5rem}
-  .alpha-gsc-actions ol{padding-inline-start:1.35rem;margin:0}.alpha-gsc-actions li+li{margin-top:.8rem}.alpha-gsc-actions p{max-width:78ch}.alpha-gsc-actions a{display:inline-block;margin-right:.75rem;font-size:.84rem}
-  .alpha-gsc-page summary{font-weight:600;margin:.8rem 0 .35rem}
-  @media(max-width:767px){.alpha-gsc-nav{width:auto;min-height:44px;padding:.55rem .75rem;border-left:0;border-bottom:3px solid transparent;white-space:nowrap}}
-`;
-document.head.append(sheet);
-const views = new Map();
-async function api(id, options = {}, offset = 0) {
-  const query = id ? '?item_id=' + id : offset ? '?offset=' + offset : '';
-  const response = await fetch(endpoint + query, { credentials: 'same-origin', cache: 'no-store', ...options });
+const results={ indexed:'Terindeks', not_indexed:'Belum terindeks', other_canonical:'Google memilih URL kanonis lain', unknown:'Belum dapat dipastikan' };
+const stockCount={ pending:'stocked', awaiting:'awaiting', needs_review:'review' };
+async function api(params,options={},path=endpoint) {
+  const url=new URL(path,location.origin);
+  for (const [key,value] of Object.entries(params)) if (value) url.searchParams.set(key,String(value));
+  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options});
   if (!response.ok) {
-    const error=Error('Jadwal belum dapat dimuat (' + response.status + ').');
-    error.status=response.status; throw error;
+    const error=Error('Data gagal dimuat (HTTP '+response.status+').'); error.status=response.status; throw error;
   }
-  return (await response.json()).data;
+  const {data}=await response.json();
+  if (!data) throw Error('Respons dashboard belum lengkap.');
+  return data;
 }
-function settings(view, data) {
-  const details = el('details');
-  details.append(el('summary', 'Atur ambang kenaikan kuota'));
-  const form = el('form');
-  function input(label, value, min, max) {
-    const wrap = el('label', label);
-    const field = el('input');
-    Object.assign(field, { type: 'number', min, max, value, required: true, step: '1' });
-    wrap.append(field); form.append(wrap); return field;
-  }
-  const hours = input('Target waktu indeks (jam)', data.policy.normal_hours, 6, 168);
-  const days = input('Hari kuota penuh', data.policy.required_days, 1, 14);
-  const save = el('button', 'Simpan');
-  save.type = 'submit';
-  const note = el('span'); note.setAttribute('role', 'status');
-  form.append(save, note);
-  form.addEventListener('submit', async event => {
-    event.preventDefault(); save.disabled = true;
-    try {
-      await api(0, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ normal_hours: hours.valueAsNumber, required_days: days.valueAsNumber }) });
-      note.textContent = 'Tersimpan.'; await refresh(view);
-    } catch (error) { note.textContent = error.message; }
-    finally { save.disabled = false; }
-  });
-  details.append(form); return details;
+function button(label,action) {
+  const b=el('button',label); b.type='button'; b.addEventListener('click',action); return b;
 }
-const results = { indexed:'Terindeks', not_indexed:'Belum terindeks', other_canonical:'Google memilih URL kanonis lain', unknown:'Belum dapat dipastikan' };
-const stockLabels = { pending:'Siap distribusi', awaiting:'Menunggu verifikasi akhir', needs_review:'Perlu ditinjau ulang' };
-function block(title) {
-  const node = el('section'); node.dataset.block = ''; node.setAttribute('aria-label',title); node.append(el('h3',title)); return node;
+function section(title) {
+  const node=el('section',null,'ed-panel'); node.setAttribute('aria-label',title); node.append(el('h2',title)); return node;
 }
-function stats(pairs) {
-  const list = el('dl');
-  for (const [label,value] of pairs) {
-    const part = el('div'); part.append(el('dt',label),el('dd',String(value))); list.append(part);
-  }
-  return list;
+function pair(title,value,hint) {
+  const box=el('div');
+  box.append(el('dt',title),el('dd',String(value)));
+  if (hint) box.append(el('dd',hint,'ed-hint'));
+  return box;
 }
-function table(headings,rows) {
-  const wrap = el('div'); wrap.className = 'stock-scroll';
-  const grid = el('table'), header = grid.createTHead().insertRow(), body = grid.createTBody();
-  for (const title of headings) { const cell=el('th',title);cell.scope='col';header.append(cell); }
-  for (const values of rows) {
-    const row = body.insertRow();
-    for (const value of values) row.insertCell().append(value instanceof Node ? value : String(value));
-  }
-  wrap.append(grid); return wrap;
-}
-function fold(key,title,open) {
-  const details = el('details'); details.dataset.fold=key; details.open=open; details.append(el('summary',title)); return details;
-}
-function article(row) {
-  const a=el('a',row.slug); a.href='https://alphadigitalagency.id/blog/'+encodeURIComponent(row.slug);
-  a.target='_blank'; a.rel='noopener noreferrer'; return a;
-}
-function gscAddress(active) {
-  const url=new URL(location.href);
-  if (active) url.searchParams.set('tab','gsc'); else url.searchParams.delete('tab');
-  url.hash='';
-  return url;
-}
-function taskList(tasks,property) {
-  const section=el('section'); section.className='alpha-gsc-actions';
-  section.append(el('h2','To-do'));
-  const list=el('ol');
-  for (const task of tasks) {
-    const li=el('li');
-    li.append(el('strong',task.title),el('p',task.text));
-    if (task.next_at) li.append(el('p','Jadwal paling awal '+stamp(task.next_at)+'.'));
-    if (task.slug) li.append(article(task));
-    if (task.action==='console') {
-      const link=el('a','Buka Search Console');
-      const url=new URL('https://search.google.com/search-console');
-      url.searchParams.set('resource_id',property==='sc-domain:alphadigitalagency.id' ? property : 'https://alphadigitalagency.id/');
-      link.href=url.href; link.target='_blank'; link.rel='noopener noreferrer'; li.append(link);
-    } else if (task.action==='board') {
-      const link=el('a','Buka Content Board'); link.href=gscAddress(false).href; link.dataset.alphaBoard=''; li.append(link);
-    }
-    list.append(li);
-  }
-  section.append(list); return section;
-}
-const languageLabel=value=>value ? String(value).toUpperCase() : 'Belum tercatat';
-function gscPanel(data) {
-  const { gsc, sync, policy:p }=data;
-  const panel=el('div');
-  const connection=sync.status==='ready' && !gsc.fresh ? 'Sinyal kedaluwarsa' : (statuses[sync.status]||'Belum tersedia');
-  panel.append(el('p',connection+' · '+(sync.property||'Properti Alpha belum terkonfirmasi')+' · Respons GSC terakhir '+stamp(sync.last_success)));
-  panel.append(stats([['URL publikasi dipantau',gsc.tracked],['Terindeks',gsc.indexed],['Menunggu indeks',gsc.tracked-gsc.indexed],['Melewati '+p.normal_hours+' jam',gsc.overdue],['Kuota harian',p.daily_limit+' artikel']]));
-  panel.append(el('p',reasons[p.reason]||reasons.collecting),taskList(gsc.tasks,sync.property));
-  if (gsc.urls.length) {
-    const details=fold('inspections','Hasil URL Inspection per bahasa',true);
-    details.append(table(['Bahasa','URL','Status Google','Terakhir diperiksa','Waktu hingga terkonfirmasi'],gsc.urls.map(row=>[
-      languageLabel(row.language),article(row),results[row.result]||'Menunggu pemeriksaan pertama',stamp(row.last_checked),
-      row.first_indexed!=null ? duration(row.first_indexed-row.published_at) : 'Menunggu'
-    ]))); panel.append(details);
-  }
-  if (gsc.samples.length) {
-    const details=fold('samples','Sampel URL yang sudah terbit',true);
-    details.append(el('p','Sampel menunjukkan status saat diperiksa. Waktu menuju indeks dihitung dari publikasi gudang.'),
-      table(['Bahasa','URL','Status Google','Diperiksa'],gsc.samples.map(row=>[
-        languageLabel(row.language),article(row),results[row.result]||'Belum dapat dipastikan',stamp(row.checked_at)
-      ]))); panel.append(details);
-  }
-  return panel;
+function metrics(values) {
+  const list=el('dl',null,'ed-metrics'); list.append(...values.map(args=>pair(...args))); return list;
 }
 function duration(seconds) {
   if (seconds<3600) return Math.max(0,Math.round(seconds/60))+' menit';
   return new Intl.NumberFormat('id-ID',{maximumFractionDigits:1}).format(seconds/3600)+' jam';
 }
-function warehousePanel(view,data) {
-  const w=data.warehouse,p=data.policy;
-  const panel=block('Gudang konten terverifikasi');
-  panel.append(stats([['Siap distribusi',w.stocked],['Menunggu verifikasi akhir',w.awaiting],['Perlu ditinjau ulang',w.review],['Terbit hari ini (WITA)',data.today.used+' / '+p.daily_limit]]));
-  panel.append(el('p','Produksi mengikuti target pilar '+w.weekly_target+' artikel per minggu. Distribusi mengambil pasangan Indonesia–Inggris tertua yang siap setiap sekitar '+duration(w.interval_seconds)+'.'));
-  if (w.stocked) panel.append(el('p','Distribusi paling awal '+stamp(w.next_at)+'.'));
-  if (!w.total) { panel.append(el('p','Gudang kosong. Setelah semua pemeriksaan lulus, editor dapat menyimpan pasangan artikel dari tahap Publish.')); return panel; }
-  const rows=w.items.map(item=>{
-    const title=el('span', item.title), id='CW-'+String(item.work_item_id).padStart(6,'0');
-    title.append(el('small',id));
-    const status=el('span',stockLabels[item.state]||item.state);
-    if(item.note) status.append(el('small',item.note));
-    return [title,status,item.created_at ? stamp(item.created_at) : 'Menunggu verifikasi'];
-  });
-  panel.append(table(['Artikel','Status','Pengajuan terakhir'],rows));
-  if (w.total>w.page_size || w.offset) {
-    const nav=el('div');nav.className='stock-pager';
-    function button(label, offset, disabled) {
-      const b=el('button',label);b.type='button';b.disabled=disabled;
-      b.addEventListener('click',()=>{view.offset=offset;void refresh(view);}); return b;
-    }
-    nav.append(button('Sebelumnya',Math.max(0,w.offset-w.page_size),!w.offset),
-      el('small',(w.offset+1)+'–'+Math.min(w.offset+w.page_size,w.total)+' dari '+w.total),
-      button('Berikutnya',w.offset+w.page_size,w.offset+w.page_size>=w.total));panel.append(nav);
+function table(headings,rows) {
+  const wrap=el('div',null,'ed-table-wrap');
+  const grid=el('table'),header=grid.createTHead().insertRow(),body=grid.createTBody();
+  for (const title of headings) { const cell=el('th',title); cell.scope='col'; header.append(cell); }
+  for (const values of rows) {
+    const row=body.insertRow();
+    for (const value of values) row.insertCell().append(value instanceof Node ? value : String(value));
   }
-  return panel;
+  wrap.append(grid); return wrap;
 }
-function display(view, data) {
-  const {policy:p,today,item}=data, nodes=[];
-  if(view.kind==='inspector'){
-    if(item?.status==='pending') nodes.push(el('strong','Tersimpan di gudang'),el('p',item.note||'Kedua versi telah diverifikasi. Scheduler akan memeriksa versi dan bukti sekali lagi saat giliran distribusi.'));
-    else if(item?.status==='needs_review') nodes.push(el('strong','Perlu ditinjau ulang'),el('p',item.note));
-    view.box.hidden=!nodes.length;
-  } else if(view.kind==='board'){
-    nodes.push(warehousePanel(view,data));
-  } else if(view.kind==='gsc'){
-    const contents=JSON.stringify([data.sync,data.gsc,p.reason,p.daily_limit,p.normal_hours]);
-    if (view.contents===contents) return;
-    nodes.push(gscPanel(data)); view.contents=contents;
-  } else {
-    const summary=block('Retention Schedule');
-    summary.append(el('strong',today.used+' dari '+p.daily_limit+' artikel terbit hari ini (WITA) · '+today.queued+' di gudang.'),
-      el('p',p.healthy_days+'/'+p.required_days+' hari kuota penuh dengan indeks kedua bahasa terkonfirmasi dalam '+p.normal_hours+' jam.'));
-    nodes.push(summary);
+function article(slug,title=slug) {
+  const link=el('a',title||slug);
+  link.href='https://alphadigitalagency.id/blog/'+encodeURIComponent(slug);
+  link.target='_blank'; link.rel='noopener noreferrer'; return link;
+}
+function cardLink(item) {
+  const link=routeLink(item.title || workId(item.work_item_id),'production',{item:item.work_item_id});
+  const box=el('div',null,'ed-article'); box.append(link,el('small',workId(item.work_item_id))); return box;
+}
+function pagination(view,offset,size,total) {
+  const bar=el('div',null,'ed-pager');
+  if (total<=size) return bar;
+  const move=value=>{view.offset=value;void refresh(view);};
+  const prev=button('Sebelumnya',()=>move(offset-size));
+  const next=button('Berikutnya',()=>move(offset+size));
+  prev.disabled=offset===0; next.disabled=offset+size>=total;
+  bar.append(prev,el('span',(offset+1)+'–'+Math.min(total,offset+size)+' dari '+total),next); return bar;
+}
+function paceReason(data) { return reasons[data.policy.reason] || reasons.collecting; }
+function connection(data) {
+  return data.sync.status==='ready' && !data.gsc.fresh ? 'Sinyal kedaluwarsa' : (statuses[data.sync.status]||'Belum tersedia');
+}
+function priority(data) {
+  const {warehouse:w,overview:o,gsc}=data;
+  if (w.review) return ['Tinjau ulang '+w.review+' pasangan artikel','Bukti verifikasi berubah. Buka kartu untuk melihat alasan dan memeriksa versi terbaru.','Tinjau gudang','warehouse',{state:'needs_review'}];
+  if (w.awaiting) return ['Verifikasi '+w.awaiting+' pasangan artikel',data.can_configure ? 'Periksa kedua bahasa dan bukti QC, lalu simpan pasangan yang lolos ke gudang.' : 'Buka daftar kartu dan minta editor yang berwenang menyelesaikan verifikasi akhir.','Lihat kartu','warehouse',{state:'awaiting'}];
+  if (!gsc.fresh || gsc.overdue) return [gsc.tasks[0].title,gsc.tasks[0].text,'Buka to-do GSC','gsc'];
+  if (o.blocked) return ['Tinjau '+o.blocked+' kartu yang tertahan','Buka '+workId(o.blocked_id)+' untuk melihat penyebab dan tindakan yang tersedia.','Buka '+workId(o.blocked_id),'production',{item:o.blocked_id}];
+  if (w.stocked) return ['Pantau giliran distribusi',w.stocked+' pasangan artikel siap. Slot paling awal '+stamp(w.next_at)+'.','Lihat distribusi','distribution'];
+  if (o.active) return ['Siapkan stok berikutnya','Pilih kartu yang sedang diproduksi dan lengkapi bukti untuk pemeriksaan berikutnya.','Buka papan produksi','production'];
+  return ['Pilih topik untuk produksi','Tinjau kata kunci dan target pilar untuk menyiapkan draf pertama.','Buka Ide & Pilar','ideas'];
+}
+function overview(data) {
+  const {overview:o,warehouse:w,today,gsc,policy}=data;
+  const [title,description,label,page,options]=priority(data);
+  const action=el('section',null,'ed-priority'); action.setAttribute('aria-label','Prioritas saat ini');
+  const copy=el('div'); copy.append(el('p','Prioritas saat ini','ed-kicker'),el('h2',title),el('p',description));
+  action.append(copy,routeLink(label,page,options,'ed-cta'));
+  const flow=section('Alur konten'); flow.classList.add('ed-flow');
+  const rows=[
+    ['Ide & Pilar',w.weekly_target+' artikel per minggu','Target produksi pilar aktif','ideas'],
+    ['Produksi & QC',o.active+' kartu aktif',o.blocked+' memerlukan perbaikan','production'],
+    ['Gudang',w.stocked+' siap distribusi',w.awaiting+' menunggu verifikasi akhir','warehouse'],
+    ['Distribusi',today.used+' / '+policy.daily_limit+' hari ini','Kuota harian dalam WITA','distribution'],
+    ['Indeks GSC',gsc.indexed+' / '+gsc.tracked+' URL terindeks',connection(data),'gsc']
+  ];
+  const listing=el('ul');
+  for (const [name,value,hint,tab] of rows) {
+    const row=el('li'), link=routeLink('',tab,{},'ed-flow-link');
+    const group=el('span'); group.append(el('strong',name),el('small',hint));
+    link.append(group,el('span',value,'ed-flow-value'),el('span','›','ed-arrow')); row.append(link); listing.append(row);
   }
-  const folded=new Map([...view.body.querySelectorAll('[data-fold]')].map(n=>[n.dataset.fold,n.open]));
-  for(const node of nodes) for(const d of node.querySelectorAll('[data-fold]')) if(folded.has(d.dataset.fold)) d.open=folded.get(d.dataset.fold);
-  view.body.replaceChildren(...nodes);
-  if(view.kind==='schedule' && data.can_configure && !view.box.querySelector('details form')) view.box.append(settings(view,data));
+  flow.append(listing);
+  const recent=section('Artikel terbaru di blog'); recent.classList.add('ed-recent');
+  if (o.recent.length) {
+    const list=el('ul');
+    for (const post of o.recent) {
+      const row=el('li'),day=post.pub_date && calendarDate(post.pub_date,{day:'numeric',month:'short',year:'numeric'});
+      row.append(article(post.slug,post.title),el('small',[post.language?.toUpperCase(),day].filter(Boolean).join(' · '))); list.append(row);
+    }
+    recent.append(list);
+  } else recent.append(el('p','Belum ada artikel publik.'));
+  const columns=el('div',null,'ed-columns');columns.append(flow,recent);
+  return [action,columns];
+}
+function warehouse(view,data) {
+  const w=data.warehouse,state=view.route.state;
+  const stock=metrics([['Siap distribusi',w.stocked,'Pasangan terverifikasi'],['Menunggu verifikasi akhir',w.awaiting,'Perlu keputusan editor'],['Perlu ditinjau ulang',w.review,'Bukti atau versi berubah']]);
+  const panel=section('Inventaris konten');
+  const tabs=el('nav',null,'ed-filters');tabs.setAttribute('aria-label','Saring inventaris');
+  for (const [key,label] of [['','Semua'],...Object.entries(stockStates)]) {
+    const link=routeLink(label,'warehouse',{state:key});
+    if (key===state) link.setAttribute('aria-current','page'); tabs.append(link);
+  }
+  panel.append(tabs);
+  if (!w.items.length) {
+    panel.append(el('p',state ? 'Belum ada kartu dengan status ini.' : 'Gudang kosong. Selesaikan verifikasi akhir di papan produksi untuk menyiapkan stok pertama.','ed-empty'),
+      routeLink('Buka Produksi & QC','production'));
+  } else {
+    panel.append(table(['Artikel','Status','Waktu pengajuan'],w.items.map(item=>{
+      const status=el('div'),tag=el('span',stockStates[item.state],'ed-status');tag.dataset.state=item.state;status.append(tag);
+      if (item.note) status.append(el('small',item.note));
+      return [cardLink(item),status,item.created_at ? stamp(item.created_at) : 'Belum diajukan'];
+    })),pagination(view,w.offset,w.page_size,state ? w[stockCount[state]] : w.total));
+  }
+  return [stock,panel];
+}
+function settings(view,data) {
+  const details=el('details',null,'ed-settings'); details.append(el('summary','Atur ambang kenaikan kuota'));
+  const form=el('form');
+  function input(label,value,min,max) {
+    const wrap=el('label',label),field=el('input');
+    Object.assign(field,{type:'number',min,max,value,required:true,step:'1'});
+    wrap.append(field); form.append(wrap); return field;
+  }
+  const hours=input('Target waktu indeks (jam)',data.policy.normal_hours,6,168);
+  const days=input('Hari kuota penuh',data.policy.required_days,1,14);
+  const save=el('button','Simpan'); save.type='submit';
+  const note=el('span'); note.setAttribute('role','status'); form.append(save,note);
+  form.addEventListener('submit',async event=>{
+    event.preventDefault(); save.disabled=true;
+    try {
+      await api({},{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ normal_hours:hours.valueAsNumber,required_days:days.valueAsNumber })});
+      note.textContent='Ambang kuota tersimpan.'; await refresh(view);
+    } catch (error) { note.textContent=error.message; }
+    finally { save.disabled=false; }
+  });
+  details.append(form); return details;
+}
+function distribution(view,data) {
+  const {policy:p,warehouse:w,today,distribution:history}=data;
+  const schedule=section('Jadwal distribusi');
+  const timing=el('div',null,'ed-slot');
+  timing.append(el('p','Slot paling awal','ed-kicker'),el('strong',w.next_at ? stamp(w.next_at) : 'Menunggu stok terverifikasi'));
+  schedule.append(timing,el('p','Scheduler memeriksa pasangan tertua yang siap setiap 10 menit. Jarak antarrilis pada kuota ini sekitar '+duration(w.interval_seconds)+'.'),
+    routeLink('Lihat stok gudang','warehouse',{state:'pending'}));
+  const evaluation=section('Evaluasi kuota');
+  evaluation.append(el('strong',p.healthy_days+' dari '+p.required_days+' hari kuota penuh'),el('p','Target konfirmasi indeks kedua bahasa adalah '+p.normal_hours+' jam sejak artikel terbit. '+paceReason(data)),routeLink('Lihat sinyal dan to-do','gsc'));
+  const columns=el('div',null,'ed-columns ed-equal'); columns.append(schedule,evaluation);
+  const ledger=section('Riwayat rilis dari gudang');
+  if (history.items.length) {
+    ledger.append(table(['Artikel','Waktu rilis','Versi publik'],history.items.map(row=>{
+      const urls=el('div',null,'ed-versions');
+      if (row.id_slug) urls.append(article(row.id_slug,'Indonesia'));
+      if (row.en_slug) urls.append(article(row.en_slug,'Inggris'));
+      if (!urls.childElementCount) urls.textContent='URL sudah ditarik';
+      return [cardLink(row),stamp(row.dispatched_at),urls];
+    })),pagination(view,history.offset,history.page_size,history.total));
+  } else ledger.append(el('p','Belum ada pasangan artikel yang dirilis dari gudang. Riwayat akan terisi setelah distribusi pertama.','ed-empty'));
+  return [metrics([['Kuota harian',p.daily_limit,'Pasangan artikel per hari'],['Terbit hari ini',today.used,today.day+' · WITA'],['Siap di gudang',w.stocked,'Menunggu giliran distribusi']]),columns,ledger];
+}
+function taskList(tasks,property) {
+  const box=section('To-do');box.classList.add('ed-tasks');
+  const list=el('ol');
+  for (const task of tasks) {
+    const li=el('li');li.append(el('strong',task.title),el('p',task.text));
+    if (task.next_at) li.append(el('p','Jadwal paling awal '+stamp(task.next_at)+'.'));
+    if (task.slug) li.append(article(task.slug));
+    if (task.action==='console') {
+      const link=el('a','Buka Search Console'),url=new URL('https://search.google.com/search-console');
+      url.searchParams.set('resource_id',property==='sc-domain:alphadigitalagency.id' ? property : 'https://alphadigitalagency.id/');
+      link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';li.append(link);
+    } else if (task.action==='board') li.append(routeLink('Buka Produksi & QC','production'));
+    else if (task.action==='distribution') li.append(routeLink('Lihat distribusi','distribution'));
+    else if (task.action==='warehouse') li.append(routeLink('Buka gudang','warehouse',{state:task.state}));
+    list.append(li);
+  }
+  box.append(list);return box;
+}
+function gscPage(data) {
+  const {gsc,sync,policy:p}=data;
+  const source=section('Koneksi Google');
+  source.append(el('strong',connection(data)),el('p',(sync.property||'Properti belum terkonfirmasi')+' · Respons terakhir '+stamp(sync.last_success)),el('p',paceReason(data)));
+  const nodes=[
+    metrics([['URL dipantau',gsc.tracked,'Rilis gudang'],['Terindeks',gsc.indexed,'Dikonfirmasi Google'],['Menunggu indeks',gsc.tracked-gsc.indexed,'URL publikasi'],['Melewati '+p.normal_hours+' jam',gsc.overdue,'Perlu tindak lanjut']]),
+    taskList(gsc.tasks,sync.property),source
+  ];
+  const checks=section('Hasil inspeksi per bahasa');
+  if (gsc.urls.length) checks.append(table(['Bahasa','URL','Status Google','Terakhir diperiksa','Waktu hingga konfirmasi'],gsc.urls.map(row=>[
+    row.language?.toUpperCase()||'—',article(row.slug),results[row.result]||'Menunggu pemeriksaan',stamp(row.last_checked),
+    row.first_indexed!=null ? duration(row.first_indexed-row.published_at) : 'Menunggu'
+  ])));
+  else checks.append(el('p','Pengukuran waktu indeks dimulai setelah pasangan pertama terbit dari gudang.','ed-empty'));
+  nodes.push(checks);
+  if (gsc.samples.length) {
+    const sample=section('Sampel artikel yang sudah terbit');
+    sample.append(el('p','Sampel menunjukkan status saat diperiksa. Kenaikan kuota menggunakan waktu indeks publikasi gudang.'),
+      table(['Bahasa','URL','Status Google','Diperiksa'],gsc.samples.map(row=>[
+        row.language?.toUpperCase()||'—',article(row.slug),results[row.result]||'Belum dapat dipastikan',stamp(row.checked_at)
+      ])));nodes.push(sample);
+  }
+  return nodes;
+}
+function calendarMonth(value,shift=0) {
+  const date=new Date(value+'-01T12:00:00Z'); date.setUTCMonth(date.getUTCMonth()+shift);
+  return date.toISOString().slice(0,7);
+}
+const calendarDate=(day,options)=>new Intl.DateTimeFormat('id-ID',{...options,timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
+function calendar(view,data) {
+  const first=data.month+'-01';
+  const days=Math.round((Date.parse(calendarMonth(data.month,1)+'-01')-Date.parse(first))/86400000);
+  const month=section('Kalender produksi');
+  const heading=el('div',null,'ed-month');
+  const shift=n=>{ view.month=calendarMonth(view.month,n);view.day='';void refresh(view); };
+  heading.append(button('Bulan sebelumnya',()=>shift(-1)),el('strong',calendarDate(first,{month:'long',year:'numeric'})),button('Bulan berikutnya',()=>shift(1)));
+  month.append(heading,el('p','Pilih tanggal untuk melihat draf, topik yang masuk antrean, dan artikel yang terbit pada hari tersebut (WITA).'));
+  const grid=el('div',null,'ed-calendar');grid.setAttribute('role','group');grid.setAttribute('aria-label','Pilih tanggal');
+  for (const name of ['Sen','Sel','Rab','Kam','Jum','Sab','Min']) grid.append(el('span',name,'ed-weekday'));
+  const pad=(new Date(first+'T12:00:00Z').getUTCDay()+6)%7;
+  for (let i=0;i<pad;i++) grid.append(el('span'));
+  const selected=view.day || (view.today.startsWith(data.month) ? view.today : Object.keys(data.days).sort()[0] || first);
+  const detail=section('Aktivitas harian');
+  function choose(day) {
+    view.day=day;
+    for (const b of grid.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.day===day));
+    const events=data.days[day] || [];
+    const title=el('h2',calendarDate(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
+    if (!events.length) { detail.replaceChildren(title,el('p','Belum ada aktivitas yang tercatat pada tanggal ini.','ed-empty'));return; }
+    const list=el('ul',null,'ed-events');
+    for (const row of events) {
+      const li=el('li'),publicPost=row.source!=='planned' && row.is_published===1;
+      li.append(publicPost && row.slug ? article(row.slug,row.title) : el('strong',row.title),
+        el('small',publicPost ? 'Terbit · '+(row.language||'').toUpperCase() : row.source==='planned' ? 'Masuk antrean produksi' : 'Draf dibuat'));
+      list.append(li);
+    }
+    detail.replaceChildren(title,list);
+  }
+  for (let i=1;i<=days;i++) {
+    const day=data.month+'-'+String(i).padStart(2,'0'),count=data.days[day]?.length||0;
+    const cell=button(String(i),()=>choose(day));cell.dataset.day=day;
+    cell.setAttribute('aria-label',calendarDate(day,{day:'numeric',month:'long'})+' · '+count+' aktivitas');
+    if (count) cell.append(el('small',String(count)));
+    if (day===view.today) cell.setAttribute('aria-current','date');
+    grid.append(cell);
+  }
+  choose(selected);month.append(grid);
+  const columns=el('div',null,'ed-columns ed-calendar-layout');columns.append(month,detail);return [columns];
+}
+function discovery(data) {
+  const reports=journeyCards(data);
+  const labels={Write:'Produksi',Publish:'Terbit',Index:'Terlihat di Google',Rank:'Peringkat',Visit:'Kunjungan',Convert:'Konversi'};
+  const report=section('Performa blog');
+  const cards=el('dl',null,'ed-discovery');
+  for (const [key,[value,detail]] of Object.entries(reports)) cards.append(pair(labels[key],value,detail));
+  report.append(cards,routeLink('Buka inspeksi URL dan to-do GSC','gsc'));
+  return [report];
+}
+function integrations(data) {
+  const {ai}=data;
+  const usage=section('Workers AI untuk Daniel Experience');
+  usage.append(el('strong',ai.bound ? 'Binding AI tersedia' : 'Binding AI belum tersedia'),
+    el('p','Di kartu Daniel Experience, tambahkan pengalaman dan tautan pendukung, lalu buat pratinjau. Editor dapat memeriksa hasilnya sebelum menerapkan revisi.'),
+    el('p',ai.last_preview ? 'Pratinjau terakhir dibuat '+stamp(ai.last_preview)+'.' : 'Belum ada pratinjau regenerasi yang tercatat.'),
+    ai.next_id ? routeLink('Buka '+workId(ai.next_id),'production',{item:ai.next_id}) : routeLink('Lihat papan produksi','production'));
+  const pace=section('Pengaturan distribusi');
+  pace.append(el('p',data.can_configure ? 'Target waktu indeks dan jumlah hari kuota penuh dapat diatur pada halaman Distribusi.' :
+    'Lihat kuota harian dan hasil evaluasi indeks pada halaman Distribusi.'),routeLink('Buka Distribusi','distribution'));
+  const group=el('div',null,'ed-columns ed-equal');group.append(usage,pace);
+  return [metrics([['Menunggu Daniel',ai.waiting,'Kartu produksi'],['Pratinjau dibuat',ai.previews,'Revisi dengan konteks Daniel'],['Revisi diterapkan',ai.applied,'Tercatat pada draf']]),group];
+}
+function readError(view,error) {
+  const message=error.status===403 ? 'Minta pengelola memeriksa izin baca editorial akun ini.' :
+    error.status===401 ? 'Masuk kembali melalui Cloudflare Access untuk melihat data editorial.' : 'Periksa koneksi dan muat ulang data dashboard.';
+  const box=view.route.page==='gsc' ? taskList([{title:'Periksa akses ke data indeks',text:message}]) : section('Data belum dapat dimuat');
+  if (view.route.page!=='gsc') box.append(el('p',message));
+  if (error.status===401) {
+    const link=el('a','Masuk kembali');link.href=location.href;box.append(link);
+  } else box.append(button('Muat ulang data',()=>void refresh(view)));
+  return box;
 }
 async function refresh(view) {
-  if (view.busy || !view.box.isConnected) return;
-  view.busy = true;
+  if (!view.body.isConnected) return;
+  const run=++view.run;
   try {
-    let data=await api(view.id,{},view.offset);
-    if (data.warehouse && view.offset && !data.warehouse.items.length) { view.offset=0; data=await api(view.id); }
-    if (view.box.isConnected) display(view,data);
-  }
-  catch (error) {
-    if (view.kind==='gsc' && view.box.isConnected) {
-      view.contents=null;
-      const denied=error.status===403, signedOut=error.status===401;
-      const status=el('p','Data indeks belum dapat dimuat.'); status.setAttribute('role','status');
-      const text=denied ? 'Minta pengelola dashboard memeriksa izin baca editorial akun ini, lalu muat ulang data.' :
-        signedOut ? 'Buka kembali dashboard dan masuk melalui Cloudflare Access untuk melihat sinyal indeks.' :
-        'Coba muat ulang data. Jika masih gagal, minta pengelola memeriksa layanan dashboard.';
-      const tasks=taskList([{title:signedOut ? 'Masuk kembali ke dashboard' : denied ? 'Periksa izin dashboard' : 'Muat ulang data indeks',text}]);
-      if (signedOut) {
-        const login=el('a','Buka kembali dashboard'); login.href=location.href; tasks.append(login);
-      } else {
-        const retry=el('button','Muat ulang data'); retry.type='button'; retry.addEventListener('click',()=>void refresh(view)); tasks.append(retry);
+    const {page,section,state}=view.route;
+    let data;
+    if (section==='calendar') data=await api({month:view.month},{},'/api/website/calendar');
+    else if (section==='discovery') data=await api({},{},'/api/website/blog-discovery');
+    else data=await api({screen:page,state,offset:view.offset});
+    const paged=page==='distribution' ? data.distribution : data.warehouse;
+    if (run!==view.run || !view.body.isConnected) return;
+    if (view.offset && !paged.items.length) { view.offset=0; data=await api({screen:page,state}); }
+    if (run!==view.run || !view.body.isConnected) return;
+    const signature=JSON.stringify(data);
+    if (view.signature===signature) return;
+    const screens={ overview:()=>overview(data),warehouse:()=>warehouse(view,data),
+      distribution:()=>distribution(view,data),gsc:()=>gscPage(data),settings:()=>integrations(data),
+      calendar:()=>calendar(view,data),discovery:()=>discovery(data) };
+    const nodes=screens[section==='calendar' || section==='discovery' ? section : page]();
+    view.body.replaceChildren(...nodes);
+    if (page==='distribution' && section==='releases' && data.can_configure) {
+      view.form ||= settings(view,data);
+      view.body.append(view.form);
+      if (!view.form.open) {
+        const fields=view.form.querySelectorAll('input'); fields[0].value=data.policy.normal_hours; fields[1].value=data.policy.required_days;
       }
-      view.body.replaceChildren(status,tasks);
-    } else if (view.kind!=='inspector') view.body.textContent=error.message;
+    } else view.form=null;
+    view.signature=signature;
+  } catch (error) {
+    if (run!==view.run || !view.body.isConnected) return;
+    view.signature=null;view.form=null;view.body.replaceChildren(readError(view,error));
   }
-  finally { view.busy = false; }
 }
-function mount(kind, anchor, id) {
-  const old = views.get(kind);
-  if (old?.box.isConnected && old.anchor === anchor && old.id === id) return;
-  old?.box.remove();
-  views.delete(kind);
-  if (!anchor) return;
-  const box=el(kind==='gsc' ? 'main' : 'section'); box.className='alpha-retention';
-  if (kind==='gsc') {
-    box.classList.add('alpha-gsc-page'); box.setAttribute('aria-labelledby','alpha-gsc-title');
-    const title=el('h1','Sinyal indeks Google Search Console'); title.id='alpha-gsc-title'; title.tabIndex=-1; box.append(title);
-  } else box.setAttribute('aria-label',({board:'Gudang dan distribusi',inspector:'Status gudang',schedule:'Retention Schedule'})[kind]);
-  const body=el('div',kind==='gsc' ? 'Memuat sinyal indeks…' : 'Memuat jadwal…'); box.append(body);
-  if (kind === 'inspector') box.hidden = true;
-  if (kind === 'inspector') anchor.prepend(box); else anchor.after(box);
-  const view = { kind, anchor, id, box, body, offset:0 };
-  views.set(kind, view); void refresh(view);
+function mountPage(body,route) {
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Makassar'}).format(new Date());
+  const view={body,route,today,month:today.slice(0,7),day:'',offset:0,run:0};
+  const loading=el('p','Memuat data…','ed-empty');loading.setAttribute('role','status');body.append(loading);
+  void refresh(view);
+  const update=()=>{ if (!document.hidden && !view.form?.open && !body.contains(document.activeElement)) void refresh(view); };
+  const timer=setInterval(update,30000);document.addEventListener('visibilitychange',update);
+  return ()=>{ view.run++;clearInterval(timer);document.removeEventListener('visibilitychange',update); };
 }
-const sidebarSelector='.website-command-sidebar nav';
-const nativeKey=button=>button.querySelector('.material-symbols-outlined')?.textContent.trim();
-const nativeButton=(nav,key)=>[...nav.querySelectorAll('button')].find(b=>nativeKey(b)===key);
-const onGscPage=()=>new URL(location.href).searchParams.get('tab')==='gsc';
-let nativeTab='view_kanban', restoreTab=history.state?.alphaReturnTab;
-let previousTitle=null;
-function reflectLocation() {
-  const active=onGscPage();
-  document.documentElement.toggleAttribute('data-alpha-gsc',active);
-  if (active && previousTitle===null) { previousTitle=document.title; document.title='Sinyal indeks Google Search Console · Alpha Digital Agency'; }
-  else if (!active && previousTitle!==null) { document.title=previousTitle; previousTitle=null; }
-}
-function syncGscMenu() {
-  const nav=document.querySelector(sidebarSelector);
-  const main=nav?.closest('.website-command-layout')?.querySelector(':scope > main:not(.alpha-gsc-page)');
-  const active=onGscPage();
-  if (nav && main) {
-    let link=nav.querySelector('.alpha-gsc-nav');
-    if (!link) {
-      link=el('a'); link.className='alpha-gsc-nav';
-      const icon=el('span','manage_search'); icon.className='material-symbols-outlined'; icon.setAttribute('aria-hidden','true');
-      link.append(icon,'Indeks GSC');
-      const overview=nativeButton(nav,'dashboard');
-      if (overview) overview.after(link); else nav.append(link);
-    }
-    link.href=gscAddress(true).href;
-    if (active && !link.hasAttribute('aria-current')) {
-      link.setAttribute('aria-current','page');
-      if (window.matchMedia('(max-width:767px)').matches) {
-        const sidebar=nav.closest('.website-command-sidebar');
-        const item=link.getBoundingClientRect(), bounds=sidebar.getBoundingClientRect();
-        if (item.right>bounds.right) sidebar.scrollLeft+=item.right-bounds.right;
-        else if (item.left<bounds.left) sidebar.scrollLeft+=item.left-bounds.left;
+let inspector;
+function inspect(board) {
+  const pane=board?.querySelector('.board-inspector');
+  const id=Number(/^CW-(\d+)$/.exec(pane?.querySelector('.inspector-header > div > span')?.textContent.trim()||'')?.[1]);
+  const host=pane?.querySelector('.inspector-body');
+  if (id && inspector?.id===id && host?.contains(inspector.box)) return;
+  inspector?.box.remove();inspector=null;
+  if (!id || !host) return;
+  const box=el('section',null,'ed-receipt');box.setAttribute('aria-label','Status gudang');box.hidden=true;host.prepend(box);
+  const current={box,id};inspector=current;
+  async function update() {
+    const sequence=current.sequence=(current.sequence||0)+1;
+    try {
+      const {item}=await api({item_id:id});
+      if (inspector!==current || sequence!==current.sequence) return;
+      pane.dataset.stockItem=workId(id);pane.dataset.warehouseReceipt=item?.status || '';
+      box.hidden=!['pending','needs_review','released'].includes(item?.status);
+      if (!box.hidden) {
+        const label={pending:'Tersimpan di gudang',needs_review:'Perlu ditinjau ulang',released:'Sudah dirilis dari gudang'}[item.status];
+        box.replaceChildren(el('strong',label));
+        if (item.note) box.append(el('p',item.note));
+        box.append(routeLink(item.status==='released' ? 'Lihat distribusi' : 'Lihat gudang',item.status==='released' ? 'distribution' : 'warehouse'));
       }
-    } else if (!active) link.removeAttribute('aria-current');
-    if (!active && restoreTab) {
-      const key=restoreTab; restoreTab=null;
-      if (key!==nativeTab) nativeButton(nav,key)?.click();
-    }
+    } catch { if (inspector===current) box.hidden=true; }
   }
-  mount('gsc',active ? main : null,0);
-  return active;
-}
-function changeGscPage(active,key) {
-  if (active) history.replaceState({...history.state,alphaReturnTab:nativeTab},'');
-  history.pushState({...history.state,alphaReturnTab:active ? null : key},'',gscAddress(active));
-  reflectLocation(); scan();
+  current.update=update;void update();
 }
 document.addEventListener('click',event=>{
-  if (event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  const nav=document.querySelector(sidebarSelector);
-  if (!nav) return;
-  const link=event.target.closest?.('.alpha-gsc-nav');
-  if (link && nav.contains(link)) {
-    event.preventDefault();
-    if (!onGscPage()) changeGscPage(true);
-    document.getElementById('alpha-gsc-title')?.focus(); return;
+  if (event.target.closest?.('.inspector-footer button')) {
+    const current=inspector;
+    for (const delay of [900,3500]) setTimeout(()=>{ if (current && current===inspector) void current.update(); },delay);
   }
-  if (event.target.closest?.('[data-alpha-board]') && onGscPage()) {
-    const board=nativeButton(nav,'view_kanban');
-    if (board) { event.preventDefault(); board.focus(); board.click(); }
-    return;
-  }
-  const button=event.target.closest?.('button');
-  if (button && nav.contains(button)) {
-    nativeTab=nativeKey(button); restoreTab=null;
-    if (onGscPage()) changeGscPage(false,nativeTab);
-    else if (history.state?.alphaReturnTab && history.state.alphaReturnTab!==nativeTab)
-      history.replaceState({...history.state,alphaReturnTab:nativeTab},'');
-  }
-},true);
-window.addEventListener('popstate',()=>{
-  restoreTab=history.state?.alphaReturnTab;
-  reflectLocation(); scan();
 });
-reflectLocation();
-function scan() {
-  if (syncGscMenu()) return;
-  const heading = [...document.querySelectorAll('h2')].find(h => h.textContent.includes('Pillar Schedule & SEO Config'));
-  mount('schedule', heading, 0);
-  const board = document.querySelector('.content-board-shell[aria-labelledby]');
-  mount('board',board?.querySelector('.content-board-heading'),0);
-  const inspector = board?.querySelector('.board-inspector');
-  const select=inspector?.querySelector('.inspector-footer select');
-  const option=select?.querySelector('option[value="publish_twins"]');
-  if(option && option.textContent!=='Verifikasi dan simpan ke gudang') option.textContent='Verifikasi dan simpan ke gudang';
-  const submit=inspector?.querySelector('.inspector-footer button.board-primary-button');
-  if(select?.value==='publish_twins' && submit && !submit.disabled && submit.textContent!=='Simpan ke gudang') {
-    submit.textContent='Simpan ke gudang'; submit.dataset.stockAction='1';
-  } else if (select?.value!=='publish_twins' && submit?.dataset.stockAction) {
-    if(submit.textContent==='Simpan ke gudang') submit.textContent='Submit verified transition';
-    delete submit.dataset.stockAction;
-  }
-  const match = /^CW-(\d+)$/.exec(inspector?.querySelector('.inspector-header > div > span')?.textContent.trim() || '');
-  mount('inspector', match ? inspector.querySelector('.inspector-body') : null, match ? Number(match[1]) : 0);
-}
-let scheduled = false;
-new MutationObserver(() => {
-  if (!scheduled) { scheduled = true; requestAnimationFrame(() => { scheduled = false; scan(); }); }
-}).observe(document.body, { childList: true, subtree: true });
-scan();
-function refreshAll() {
-  if (document.hidden) return;
-  for (const view of views.values()) if ((view.kind==='gsc')===onGscPage()) void refresh(view);
-}
-document.addEventListener('visibilitychange', refreshAll);
-document.addEventListener('change',event=>{ if(event.target.matches?.('.inspector-footer select')) requestAnimationFrame(scan); });
-document.addEventListener('click', event => {
-  if (event.target.closest?.('.inspector-footer button')) { setTimeout(refreshAll, 900); setTimeout(refreshAll, 3500); }
-});
-setInterval(refreshAll, 30000);
+setInterval(()=>{ if (!document.hidden) inspector?.update(); },30000);
+startEditorial({mountPage,inspect});
