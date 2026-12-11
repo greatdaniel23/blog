@@ -1,0 +1,24 @@
+--- a/candidate.js
++++ b/candidate.js
+@@ -1,3 +1,4 @@
++import { claimDraftSlot } from "./retention-slots.mjs";
+ import {checkPendingDanielRewrite} from "./daniel-rewrite-qc.mjs";
+ import { resolveDraft } from "./resolve-draft.mjs";
+ // Quotation references are derived from the stored reader text and fetched sources.
+@@ -3854,14 +3855,13 @@
+         log3("info", "operational_dispatch", { run_id: runId, result: operation });
+         log3("info", "herald_dispatch", { run_id: runId, result: await dispatchReview(env2, `herald:${runId}`) });
+       })());
+-      return;
+-    }
+-    if (event.cron !== "30 22 * * *") {
++    } else if (event.cron !== "30 22 * * *") {
+       log3("warn", "unknown_cron_ignored", { cron: event.cron });
+       return;
+     }
+     ctx.waitUntil(
+       (async () => {
++        if (!await claimDraftSlot(env2.DB,event,event.cron === "30 22 * * *")) return;
+         await reapStaleRuns(env2);
+         const runRowId = await logRunStart(env2, "scheduled");
+         try {

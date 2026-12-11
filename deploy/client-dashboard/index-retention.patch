@@ -1,0 +1,93 @@
+--- a/index.js
++++ b/index.js
+@@ -1,3 +1,6 @@
++import { retentionStatus, syncIndexRetention } from "./index-retention.mjs";
++import { authorizePublication, dispatchPublications, matchesReceipt } from "./retention-publish.mjs";
++import retentionPanel from "./retention-panel.source.txt";
+ import {handleDanielRewrite, rewriteState, assertReviewedRewrite} from "./daniel-rewrite.mjs";
+ import { readDiscovery, syncBlogConversion } from "./blog-discovery.mjs";
+ import discoveryPanel from "./blog-discovery-panel.source.txt";
+@@ -5736,6 +5739,25 @@
+   return item.id_content_hash ?? String(item.id);
+ }
+ __name(artifactHash, "artifactHash");
++function retentionHooks(env) {
++  return {
++    item: id => env.BLOG_DB.prepare(ITEM_SELECT + " WHERE w.id=?").bind(id).first(),
++    canPublish: email => hasPermission(resolveRoles(email,env), "publish:editorial"),
++    hash: mediaPostHash,
++    media: item => assertMediaPackageReady(env.BLOG_DB,item,env.MEDIA_IMAGES,mediaPostHash)
++  };
++}
++async function publicationResponse(request, env, id, receipt, replay) {
++  if (receipt.error || receipt.status === "needs_review") {
++    const status = receipt.error ? receipt.status : 422;
++    return errorResponse(status === 409 ? "VERSION_CONFLICT" : "GATE_BLOCKED", receipt.error || receipt.note, null, status);
++  }
++  const item = await retentionHooks(env).item(id);
++  const allowed = allowedActionsForItem(item,context(request,env).permissions);
++  return successResponse({ item,card:card(item),allowed_actions:allowed,action_descriptors:actionDescriptors(item,allowed),
++    publication_queue:receipt.status,idempotency_key:receipt.request_id,idempotent_replay:replay
++  }, { freshness:"fresh",last_success_at:item.updated_at }, receipt.status === "pending" ? 202 : 200);
++}
+ async function handleContentBoardTransition(request, env, id, before = []) {
+   if (!env.BLOG_DB) return errorResponse("DB_ERROR", "BLOG_DB not configured", null, 503);
+   if (!/^\d+$/.test(id)) return errorResponse("VALIDATION_ERROR", "Invalid work item id");
+@@ -5753,6 +5775,13 @@
+   try {
+     if (requestId.startsWith("board:") && !before.length) return errorResponse("VALIDATION_ERROR", "Reserved idempotency key", null, 422);
+     const alphaBoard = new URL(request.url).hostname === "website.alphadigitalagency.id";
++    if (alphaBoard) {
++      const receipt = await env.BLOG_DB.prepare("SELECT * FROM blog_retention_queue WHERE request_id=?").bind(requestId).first();
++      if (receipt) {
++        if (!matchesReceipt(receipt,Number(id),auth.email,body)) return errorResponse("IDEMPOTENCY_KEY_CONFLICT","Kunci pengajuan sudah digunakan untuk keputusan lain.",null,409);
++        return publicationResponse(request,env,Number(id),receipt,true);
++      }
++    }
+     const withExperience = alphaBoard && body.action === "daniel_approve";
+     const note = withExperience ? danielInput(body.experience) : null;
+     const prior = await env.BLOG_DB.prepare("SELECT work_item_id,event_type,actor_id FROM content_audit_events WHERE request_id=?").bind(requestId).first();
+@@ -5781,6 +5810,10 @@
+     const validation = validateTransitionRequest(item, body);
+     if (!validation.ok) return errorResponse(validation.code, validation.message, validation.blocking_checks ? { blocking_checks: validation.blocking_checks } : null, validation.code === "VERSION_CONFLICT" ? 409 : 422);
+     const evidence = JSON.stringify(validation.evidenceRefs ?? []);
++    if (alphaBoard && validation.action === "publish_twins") {
++      const receipt = await authorizePublication(env.BLOG_DB,retentionHooks(env),item,auth.email,requestId,validation.reason,evidence);
++      return publicationResponse(request,env,item.id,receipt,false);
++    }
+     if (note) {
+       await assertReviewedRewrite(env.BLOG_DB,item,note);
+       before = await recordDanielExperience(env.BLOG_DB,item,note,auth.email,requestId,mediaPostHash);
+@@ -6478,7 +6511,11 @@
+ var BUILD_ID = "WCC-20260911-R1";
+ var index_default = {
+   async scheduled(event, env, ctx) {
+-    if (event.cron === "*/10 * * * *") ctx.waitUntil(syncBlogConversion(env, getAccessToken));
++    if (event.cron === "*/10 * * * *") {
++      ctx.waitUntil(syncBlogConversion(env,getAccessToken));
++      ctx.waitUntil(syncIndexRetention(env,getAccessToken));
++      ctx.waitUntil(dispatchPublications(env.BLOG_DB,retentionHooks(env)));
++    }
+   },
+   async fetch(request, env, ctx) {
+     const url = new URL(request.url);
+@@ -6499,6 +6536,10 @@
+     if (edgeAuth.response) return edgeAuth.response;
+     const req = edgeAuth.email ? new Request(request, { headers: { ...Object.fromEntries(request.headers.entries()), "Cf-Access-Authenticated-User": edgeAuth.email } }) : request;
+     if (url.hostname === "website.alphadigitalagency.id") {
++      if (path === "/api/website/retention-schedule") return retentionStatus(req,env,authenticateEditorialRequest);
++      if (path === "/assets/alpha-retention-schedule.js" && request.method === "GET") {
++        return new Response(retentionPanel,{headers:{"Content-Type":"text/javascript; charset=utf-8","Cache-Control":"private, no-cache","X-Content-Type-Options":"nosniff"}});
++      }
+       const rewrite = /^\/api\/website\/content-board\/(\d+)\/daniel-experience$/.exec(path);
+       if (rewrite) return handleDanielRewrite(req,env,Number(rewrite[1]),{
+         authenticate:authenticateEditorialRequest, hashPost:mediaPostHash, media:mediaForDanielRewrite
+@@ -6534,7 +6575,7 @@
+         const shell = await serveSpaRequest(new Request(req, { headers }), env);
+         if (!shell.ok || !shell.headers.get("Content-Type")?.includes("text/html")) return shell;
+         const page = new HTMLRewriter().on("head", { element(head) {
+-          head.append('<script type="module" src="/assets/alpha-blog-discovery.js"></script><script type="module" src="/assets/alpha-content-board-actions.js"></script>', { html: true });
++          head.append('<script type="module" src="/assets/alpha-blog-discovery.js"></script><script type="module" src="/assets/alpha-content-board-actions.js"></script><script type="module" src="/assets/alpha-retention-schedule.js"></script>', { html: true });
+         } }).transform(shell);
+         page.headers.set("Cache-Control", "private, no-store");
+         page.headers.delete("ETag");

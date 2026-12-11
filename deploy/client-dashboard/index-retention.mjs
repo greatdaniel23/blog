@@ -1,0 +1,192 @@
+const HOUR = 3600;
+const DAY = 24 * HOUR;
+const PREFIX = 'https://alphadigitalagency.id/';
+const DOMAIN = 'sc-domain:alphadigitalagency.id';
+const INSPECT = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect';
+const epoch = () => Math.floor(Date.now() / 1000);
+export const baliDay = seconds => new Date((seconds + 8 * HOUR) * 1000).toISOString().slice(0, 10);
+
+export function evaluatePace(policy, rows, now, signal) {
+  const today = baliDay(now);
+  const stories = new Map();
+  for (const row of rows) {
+    if (!stories.has(row.story_id)) stories.set(row.story_id, { ...row, urls: [] });
+    if (row.post_id != null) stories.get(row.story_id).urls.push(row);
+  }
+  let overdue = 0;
+  let confirmedDelay = false;
+  const days = new Map();
+  for (const story of stories.values()) {
+    const deadline = story.published_at + policy.normal_hours * HOUR;
+    const unresolved = story.urls.filter(url => url.first_indexed == null);
+    const missing = Math.max(0, story.expected_urls - story.urls.length);
+    if (story.eligible && now >= deadline) {
+      overdue += unresolved.length + missing;
+      confirmedDelay ||= unresolved.some(url => url.last_negative >= deadline);
+    }
+    if (story.level !== policy.daily_limit || story.published_at < policy.level_since ||
+        story.published_at < now - 28 * DAY || story.local_day === today) continue;
+    const day = days.get(story.local_day) || { used: 0, timely: 0, late: false };
+    day.used++;
+    if (story.eligible && !missing && story.urls.length && !unresolved.length &&
+        story.urls.every(url => url.first_indexed >= story.published_at && url.first_indexed <= deadline)) day.timely++;
+    else if (now >= deadline || !story.eligible) day.late = true;
+    days.set(story.local_day, day);
+  }
+  let healthy = 0;
+  let late = false;
+  for (const [, day] of [...days].sort(([a], [b]) => a.localeCompare(b))) {
+    if (day.late) { healthy = 0; late = true; }
+    else if (day.timely === policy.daily_limit && day.used === policy.daily_limit) healthy++;
+  }
+  let reason = 'collecting';
+  if (signal.status !== 'ready' || !signal.last_success || signal.last_success < now - 30 * HOUR) {
+    reason = signal.status === 'waiting' ? 'awaiting_inspection' : 'signal_unavailable';
+  } else if (overdue) reason = confirmedDelay ? 'index_delayed' : 'unconfirmed';
+  else if (healthy >= policy.required_days && policy.last_raise_day !== today) reason = 'raised';
+  else if (late && healthy < policy.required_days) reason = 'recovering';
+  return { reason, overdue, healthy, raise: reason === 'raised' };
+}
+
+function canonical(value) {
+  try {
+    const url = new URL(value);
+    return url.origin + url.pathname.replace(/\/$/, '') + url.search;
+  } catch { return null; }
+}
+
+export function inspectionVerdict(result, expectedUrl) {
+  if (result?.verdict === 'PASS') {
+    if (!result.googleCanonical) return 'unknown';
+    return canonical(result.googleCanonical) === canonical(expectedUrl) ? 'indexed' : 'other_canonical';
+  }
+  if (result?.verdict === 'FAIL' || result?.verdict === 'NEUTRAL') return 'not_indexed';
+  return 'unknown';
+}
+
+class InspectionError extends Error {}
+async function inspect(token, property, slug, fetcher) {
+  const inspectionUrl = PREFIX + 'blog/' + encodeURIComponent(slug);
+  const response = await fetcher(INSPECT, {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ inspectionUrl, siteUrl: property, languageCode: 'en-US' })
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    const reasons = error?.error?.errors?.map(entry => entry.reason) || [];
+    if (response.status === 429 || reasons.some(r => /quota|rateLimit|dailyLimit/i.test(r))) throw new InspectionError('rate_limited');
+    if (response.status === 403 || response.status === 401) throw new InspectionError('access_denied');
+    throw new InspectionError('provider_error');
+  }
+  const data = await response.json();
+  return inspectionVerdict(data?.inspectionResult?.indexStatusResult, inspectionUrl);
+}
+
+async function evaluate(db, now, owner) {
+  const [policy, signal, result] = await Promise.all([
+    db.prepare('SELECT * FROM blog_retention_policy WHERE id=1').first(),
+    db.prepare('SELECT status,last_success FROM blog_retention_sync WHERE id=1').first(),
+    db.prepare(`SELECT r.*,CASE WHEN w.en_post_id IS NULL THEN 1 ELSE 2 END AS expected_urls,
+      u.post_id,u.first_indexed,u.last_negative FROM blog_retention_releases r
+      LEFT JOIN content_work_items w ON w.id=r.work_item_id LEFT JOIN blog_retention_urls u USING(story_id)
+      WHERE r.level>0 AND (r.published_at>=? OR (r.eligible=1 AND
+        EXISTS(SELECT 1 FROM blog_retention_urls pending WHERE pending.story_id=r.story_id AND pending.first_indexed IS NULL))
+        OR (r.eligible=1 AND w.en_post_id IS NOT NULL AND
+          (SELECT count(*) FROM blog_retention_urls x WHERE x.story_id=r.story_id)<2))`).bind(now - 28 * DAY).all()
+  ]);
+  const { reason, overdue, healthy, raise } = evaluatePace(policy, result.results, now, signal);
+  await db.prepare(`UPDATE blog_retention_policy SET reason=?,overdue_urls=?,healthy_days=?,evaluated_at=?,
+    daily_limit=daily_limit+?,level_since=CASE WHEN ? THEN ? ELSE level_since END,
+    last_raise_day=CASE WHEN ? THEN ? ELSE last_raise_day END
+    WHERE id=1 AND daily_limit=? AND level_since=? AND normal_hours=? AND required_days=?
+    AND EXISTS(SELECT 1 FROM blog_retention_sync WHERE id=1 AND owner=?)`)
+    .bind(reason, overdue, raise ? 0 : healthy, now, +raise, +raise, now, +raise, baliDay(now),
+      policy.daily_limit, policy.level_since, policy.normal_hours, policy.required_days, owner).run();
+}
+
+export async function syncIndexRetention(env, getToken, fetcher = fetch) {
+  const db = env.BLOG_DB;
+  const now = epoch();
+  const owner = crypto.randomUUID();
+  const state = await db.prepare(`UPDATE blog_retention_sync SET owner=?,lease_until=?
+    WHERE id=1 AND coalesce(lease_until,0)<=? AND coalesce(retry_at,0)<=? RETURNING *`).bind(owner, now + 300, now, now).first();
+  if (!state) return;
+  let property = [PREFIX, DOMAIN].includes(state.property) ? state.property : PREFIX;
+  try {
+    const due = await db.prepare(`SELECT u.*,r.published_at FROM blog_retention_urls u JOIN blog_retention_releases r USING(story_id)
+      WHERE r.eligible=1 AND u.first_indexed IS NULL AND u.next_check<=? ORDER BY u.next_check,u.post_id LIMIT 6`).bind(now).all();
+    const urls = [...due.results];
+    if (!urls.length && (!state.last_success || now - state.last_success >= DAY || state.status !== 'ready')) {
+      const probe = await db.prepare(`SELECT slug FROM posts WHERE is_published=1 AND language='id' ORDER BY pub_date DESC,id DESC LIMIT 1`).first();
+      if (probe) urls.push({ slug: probe.slug });
+    }
+    if (urls.length) {
+      await db.prepare('UPDATE blog_retention_sync SET last_attempt=? WHERE id=1 AND owner=?').bind(now, owner).run();
+      let token;
+      try { token = await getToken(env); } catch { throw new InspectionError('auth_unavailable'); }
+      let known = 0;
+      for (const url of urls) {
+        let result;
+        try { result = await inspect(token, property, url.slug, fetcher); }
+        catch (error) {
+          if (error.message !== 'access_denied') throw error;
+          const alternate = property === PREFIX ? DOMAIN : PREFIX;
+          result = await inspect(token, alternate, url.slug, fetcher);
+          property = alternate;
+        }
+        const checked = epoch();
+        if (result !== 'unknown') known++;
+        if (url.post_id != null) {
+          const interval = checked - url.published_at > 7 * DAY ? DAY : 4 * HOUR;
+          await db.prepare(`UPDATE blog_retention_urls SET last_checked=?,result=?,next_check=?,
+            first_indexed=CASE WHEN ?='indexed' THEN coalesce(first_indexed,?) ELSE first_indexed END,
+            last_negative=CASE WHEN ? IN ('not_indexed','other_canonical') THEN ? ELSE last_negative END
+            WHERE post_id=? AND slug=? AND first_indexed IS NULL AND EXISTS(SELECT 1 FROM blog_retention_sync WHERE owner=?)`)
+            .bind(checked, result, checked + interval, result, checked, result, checked, url.post_id, url.slug, owner).run();
+        } else {
+          await db.prepare('UPDATE blog_retention_sync SET probe_slug=?,probe_at=?,probe_result=? WHERE id=1 AND owner=?')
+            .bind(url.slug, checked, result, owner).run();
+        }
+      }
+      await db.prepare(`UPDATE blog_retention_sync SET status=?,property=?,retry_at=?,
+        last_success=CASE WHEN ?>0 THEN ? ELSE last_success END WHERE id=1 AND owner=?`)
+        .bind(known ? 'ready' : 'inconclusive', property, known ? 0 : now + HOUR, known, epoch(), owner).run();
+    }
+  } catch (error) {
+    const code = error instanceof InspectionError ? error.message : 'provider_error';
+    await db.prepare('UPDATE blog_retention_sync SET status=?,retry_at=? WHERE id=1 AND owner=?')
+      .bind(code, now + (code === 'rate_limited' ? 4 : 1) * HOUR, owner).run();
+  } finally {
+    try { await evaluate(db, epoch(), owner); }
+    finally { await db.prepare('UPDATE blog_retention_sync SET owner=NULL,lease_until=NULL WHERE id=1 AND owner=?').bind(owner).run(); }
+  }
+}
+
+const json = (value, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store' } });
+export async function retentionStatus(request, env, authenticate) {
+  const edit = request.method === 'PUT';
+  if (!edit && request.method !== 'GET') return json({ error: 'Metode tidak tersedia.' }, 405);
+  const auth = authenticate(request, env, edit ? 'publish:editorial' : 'read:editorial');
+  if (!auth.authorized) return auth.response;
+  const db = env.BLOG_DB;
+  if (edit) {
+    if (request.headers.get('Origin') !== new URL(request.url).origin ||
+        !request.headers.get('Content-Type')?.includes('application/json')) return json({ error: 'Permintaan tidak valid.' }, 403);
+    const config = await request.json().catch(() => null);
+    const hours = config?.normal_hours, days = config?.required_days;
+    if (!Number.isInteger(hours) || hours < 6 || hours > 168 || !Number.isInteger(days) || days < 1 || days > 14)
+      return json({ error: 'Gunakan 6–168 jam dan 1–14 hari.' }, 422);
+    await db.prepare(`UPDATE blog_retention_policy SET normal_hours=?,required_days=?,evaluated_at=NULL,
+      reason='collecting',healthy_days=0 WHERE id=1 AND (normal_hours<>? OR required_days<>?)`).bind(hours, days, hours, days).run();
+  }
+  const id = Number(new URL(request.url).searchParams.get('item_id'));
+  const [policy, sync, today, item] = await Promise.all([
+    db.prepare('SELECT * FROM blog_retention_policy WHERE id=1').first(),
+    db.prepare('SELECT status,property,last_attempt,last_success,probe_slug,probe_result,probe_at FROM blog_retention_sync WHERE id=1').first(),
+    db.prepare(`SELECT date('now','+8 hours') AS day,
+      (SELECT count(*) FROM blog_retention_releases WHERE local_day=date('now','+8 hours')) AS used,
+      (SELECT count(*) FROM blog_retention_queue WHERE status='pending') AS queued`).first(),
+    id > 0 && Number.isSafeInteger(id) ? db.prepare('SELECT status,note,created_at FROM blog_retention_queue WHERE work_item_id=? ORDER BY rowid DESC LIMIT 1').bind(id).first() : null
+  ]);
+  return json({ data: { policy, sync, today, item, can_configure: authenticate(request, env, 'publish:editorial').authorized } });
+}
