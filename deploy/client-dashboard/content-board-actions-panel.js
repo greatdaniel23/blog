@@ -106,6 +106,10 @@ function showExperience(v,e) {
     if (e.saved.point_of_view_en) v.panel.append(node('p',e.saved.point_of_view_en,{className:'experience-text',lang:'en'}));
     return;
   }
+  if (e.herald_revision) {
+    v.panel.append(node('p','HERALD meminta revisi. Tambahkan pengamatan Daniel dan lampirkan bukti proyek yang mendukungnya sebelum mengirim draf kembali ke QC.'));
+    if (e.review_reason) v.panel.append(node('p',e.review_reason));
+  }
   if (!e.can_record) {v.panel.append(node('p',e.message));return;}
   const draft=node('details');
   draft.append(node('summary','Baca draf saat ini'),node('strong',e.draft.title),node('p',e.draft.content,{className:'experience-text experience-draft',lang:'id'}));
@@ -120,7 +124,10 @@ function showExperience(v,e) {
   v.panel.append(draft,form,status);
   const review=node('div');
   const approve=button('Setujui versi ini dan lanjut ke Twin Building',()=>void confirmIntegrated(),'primary');
-  if(e.integrated) v.panel.append(node('p','Versi yang memuat pengalaman Daniel sudah kembali dari pemeriksaan.'),approve);
+  if(e.integrated && !e.herald_revision) v.panel.append(node('p','Versi yang memuat pengalaman Daniel sudah kembali dari pemeriksaan.'),approve);
+  const evidence=node('fieldset'),source=node('input',null,{maxLength:500}),date=node('input',null,{type:'date'}),quote=node('textarea',null,{rows:3,maxLength:8000});
+  evidence.append(node('legend','Bukti proyek untuk HERALD (opsional)'),node('p','Salin kutipan dari catatan proyek asli yang boleh ditinjau. Lampiran ini hanya dibaca peninjau.'),
+    label('Rujukan dokumen atau URL',source),label('Tanggal pengamatan',date),label('Kutipan asli dari catatan proyek',quote));
   v.panel.append(review);v.form=form;
   let active=e.preview;
   let inputAtPreview=active?JSON.stringify([active.context,linkLines(active.links)]):'';
@@ -129,8 +136,9 @@ function showExperience(v,e) {
     v.context=ctx.value;v.links=refs.value;
     generate.disabled=!!v.sending||!ctx.value.trim();ctx.readOnly=refs.readOnly=!!v.sending;
     review.hidden=!active||inputKey()!==inputAtPreview;
-    approve.hidden=!e.integrated||!review.hidden || inputKey()!==JSON.stringify([e.integrated.context,linkLines(e.integrated.links)]);
+    approve.hidden=e.herald_revision||!e.integrated||!review.hidden || inputKey()!==JSON.stringify([e.integrated.context,linkLines(e.integrated.links)]);
     approve.disabled=!!v.sending;
+    evidence.disabled=!!v.sending;
     review.querySelectorAll('button').forEach(b=>b.disabled=!!v.sending);
   }
   function display() {
@@ -151,7 +159,7 @@ function showExperience(v,e) {
       for(const ref of active.added){const li=node('li');li.append(node('a',ref.label,{href:ref.url,target:'_blank',rel:'noopener noreferrer'}));list.append(li);}
       review.append(list);
     }
-    review.append(button('Gunakan versi ini dan kirim ke QC',()=>void apply(),'primary'));
+    review.append(evidence,button('Gunakan versi ini dan kirim ke QC',()=>void apply(),'primary'));
   }
   const initial={expected_version:v.data.version,source_hash:e.source_hash};
   async function run(working,action) {
@@ -176,9 +184,15 @@ function showExperience(v,e) {
   });
   async function apply() {
     if(!active||inputKey()!==inputAtPreview)return;
+    const hasEvidence=!!(source.value.trim()||date.value||quote.value.trim());
+    const proof=hasEvidence?{source_ref:source.value.trim(),observed_at:date.value,body:quote.value.trim()}:null;
+    if (proof && (proof.source_ref.length<3 || !proof.observed_at || proof.body.length<40)) {
+      feedback(v,'Lengkapi rujukan, tanggal pengamatan, dan minimal 40 karakter kutipan asli.');
+      return;
+    }
     await run('Menyimpan versi yang dipilih…',async()=>{
       await api(rewriteURL(v.id),{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({...initial,action:'apply',preview_id:active.id})});
+        body:JSON.stringify({...initial,action:'apply',preview_id:active.id,project_evidence:proof})});
       if(currentView(v))refreshBoard(v,'Versi yang dipilih untuk '+sid(v.id)+' tersimpan dan masuk QC ulang.');
     });
   }

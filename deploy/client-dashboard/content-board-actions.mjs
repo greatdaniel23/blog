@@ -124,6 +124,10 @@ export async function reviewedSource(db,item,hashPost) {
   const p=await db.prepare("SELECT * FROM posts WHERE id=? AND is_published=0 AND COALESCE(language,'id')='id'").bind(item.id_post_id).first();
   return p && await hashPost(p)===item.id_content_hash ? p : null;
 }
+export function returnedByHerald(item) {
+  return item.stage==='DRAFT_BUILDING' && item.last_action==='return_for_revision' &&
+    item.last_actor_type==='service' && item.last_actor_id==='herald-worker';
+}
 export async function recordDanielExperience(db,item,note,actor,key,hashPost) {
   const post=await reviewedSource(db,item,hashPost);
   requireThat(post && item.id_content_hash===note.hash,409,'Draf Indonesia berubah sejak diperiksa. Muat ulang kartu dan periksa versi terbarunya.');
@@ -143,10 +147,12 @@ async function view(db,item,permissions,hooks) {
     JOIN content_work_items w ON w.id=a.target_id JOIN posts p ON p.id=w.id_post_id WHERE a.revision_id=?
     AND (r.status IS NULL OR r.status='awaiting_revision') ORDER BY a.rowid`).bind(item.id).all();
   data.briefs=briefs.results;
-  if (item.stage==='DANIEL_REVIEW') {
+  const revision=returnedByHerald(item);
+  if (item.stage==='DANIEL_REVIEW' || revision) {
     const canApprove=permissions.includes('approve:editorial');
-    const draft=canApprove ? await reviewedSource(db,item,hooks.hashPost) : null;
-    data.experience={can_record:!!draft,source_hash:item.id_content_hash,
+    const draft=canApprove && !item.en_post_id ? await reviewedSource(db,item,hooks.hashPost) : null;
+    data.experience={can_record:!!draft,source_hash:item.id_content_hash,herald_revision:revision,
+      review_reason:revision ? item.last_reason : null,
       draft:draft ? {title:draft.title,content:draft.content} : null,
       message:!canApprove ? 'Menunggu sudut pandang Daniel dari peninjau editorial.' :
         !draft ? 'Draf Indonesia belum cocok dengan versi yang lolos pemeriksaan. Kembalikan untuk revisi.' : null};

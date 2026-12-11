@@ -3,6 +3,26 @@ import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
 import {readerLinks,readerParagraphs,rewriteArticle,suppliedLinks} from '../deploy/client-dashboard/daniel-prose.mjs';
+import {returnedByHerald} from '../deploy/client-dashboard/content-board-actions.mjs';
+import {projectEvidence} from '../deploy/client-dashboard/daniel-rewrite.mjs';
+
+test('only a draft returned for revision by the HERALD service reopens Daniel Experience early',()=>{
+  const item={stage:'DRAFT_BUILDING',last_action:'return_for_revision',last_actor_type:'service',last_actor_id:'herald-worker'};
+  assert.equal(returnedByHerald(item),true);
+  for (const difference of [{stage:'HERALD_REVIEW'},{last_action:'draft_ready'},{last_actor_type:'user'},{last_actor_id:'another-reviewer'}]) {
+    assert.equal(returnedByHerald({...item,...difference}),false);
+  }
+});
+
+test('a project record needs a dated original excerpt and reference, independent of AI prose',()=>{
+  const now=Date.parse('2026-12-11T16:30:00Z');
+  const proof={source_ref:'Catatan QA formulir',observed_at:'2026-12-12',body:'Catatan uji terisolasi. Tombol formulir tertutup papan ketik saat layar diputar.'};
+  assert.equal(projectEvidence(null,now),null);
+  assert.deepEqual(projectEvidence(proof,now),proof);
+  for(const error of [{source_ref:''},{observed_at:'2026-02-30'},{observed_at:'2026-12-13'},{body:'Terlalu pendek'},{source_ref:'dua\nbaris'}]) {
+    assert.throws(()=>projectEvidence({...proof,...error},now),e=>e.status===422);
+  }
+});
 
 const context='Saat saya menguji formulir, papan ketik menutupi tombol konfirmasi.';
 const source={title:'Menguji formulir booking',content:`## Uji reservasi
