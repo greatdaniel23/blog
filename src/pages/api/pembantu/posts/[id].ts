@@ -1,3 +1,4 @@
+import { warehouseConflict } from '@/lib/warehouse-publication';
 
 import type { APIRoute } from 'astro';
 import { getSession } from "@/lib/auth";
@@ -48,6 +49,8 @@ export const PUT: APIRoute = async ({ locals, cookies, params, request }) => {
 
         return new Response(JSON.stringify({ success: true }), { status: 200 });
     } catch (error) {
+        const conflict = warehouseConflict(error);
+        if (conflict) return conflict;
         return new Response(JSON.stringify({ error: 'Failed to update post' }), { status: 500 });
     }
 };

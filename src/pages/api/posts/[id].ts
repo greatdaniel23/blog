@@ -1,35 +1,25 @@
+import { warehouseConflict } from '@/lib/warehouse-publication';
 import type { APIRoute } from 'astro';
 import { requireMcpToken } from '@/lib/mcp-auth';
 import { blogAuthorName } from '@/lib/blog-author';
 
 export const prerender = false;
 
-// GET /api/posts/[id] - Get single post (public read)
-export const GET: APIRoute = async ({ params, locals }) => {
+// Public callers read released articles. The editorial integration can also retrieve drafts.
+export const GET: APIRoute = async ({ params, request, locals }) => {
+    const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store', 'Vary': 'Authorization' };
     try {
-        const db = locals.runtime.env.DB;
-        const { id } = params;
+        const env = locals.runtime.env;
+        const canReadDraft = request.headers.has('Authorization') && requireMcpToken(request, env) === null;
+        const post = await env.DB.prepare(
+            'SELECT * FROM posts WHERE id = ? AND (is_published = 1 OR ? = 1)'
+        ).bind(params.id, canReadDraft ? 1 : 0).first();
 
-        const post = await db.prepare(`
-      SELECT * FROM posts WHERE id = ?
-    `).bind(id).first();
-
-        if (!post) {
-            return new Response(JSON.stringify({ error: 'Post not found' }), {
-                status: 404,
-                headers: { 'Content-Type': 'application/json' }
-            });
-        }
-
-        return new Response(JSON.stringify({ post }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' }
-        });
-    } catch (error) {
-        return new Response(JSON.stringify({ error: 'Failed to fetch post' }), {
-            status: 500,
-            headers: { 'Content-Type': 'application/json' }
-        });
+        return post
+            ? Response.json({ post }, { headers })
+            : Response.json({ error: 'Post not found' }, { status: 404, headers });
+    } catch {
+        return Response.json({ error: 'Failed to fetch post' }, { status: 500, headers });
     }
 };
 
@@ -75,6 +65,8 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
             headers: { 'Content-Type': 'application/json' }
         });
     } catch (error) {
+        const conflict = warehouseConflict(error);
+        if (conflict) return conflict;
         return new Response(JSON.stringify({ error: 'Failed to update post' }), {
             status: 500,
             headers: { 'Content-Type': 'application/json' }

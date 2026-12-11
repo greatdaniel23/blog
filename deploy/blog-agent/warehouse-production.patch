@@ -1,0 +1,21 @@
+--- a/candidate.js
++++ b/candidate.js
+@@ -1,4 +1,4 @@
+-import { claimDraftSlot } from "./retention-slots.mjs";
++import { claimDraftSlot, countPillarDrafts } from "./retention-slots.mjs";
+ import {checkPendingDanielRewrite} from "./daniel-rewrite-qc.mjs";
+ import { resolveDraft } from "./resolve-draft.mjs";
+ // Quotation references are derived from the stored reader text and fetched sources.
+@@ -1774,11 +1774,7 @@
+     const available = [];
+     for (const cfg of configs.results) {
+       const [postsCount, workItemsCount] = await Promise.all([
+-        env2.DB.prepare(
+-          `SELECT COUNT(*) as c FROM posts p WHERE p.pillar_id = ? AND p.created_at >= ?
+-            AND NOT EXISTS (SELECT 1 FROM content_work_items w WHERE w.id_post_id=p.id AND w.cycle_kind='legacy'
+-              AND w.blocker_code='LEGACY_DRAFT_SOURCE_REVIEW')`
+-        ).bind(cfg.pillar_id, weekStart).first(),
++        countPillarDrafts(env2.DB,cfg.pillar_id,weekStart),
+         env2.DB.prepare(
+           `SELECT COUNT(*) as c FROM content_work_items w WHERE pillar_id = ? AND created_at >= ? AND stage NOT IN ('REJECTED')
+             AND NOT (cycle_kind='legacy' AND COALESCE(blocker_code,'')='LEGACY_DRAFT_SOURCE_REVIEW')

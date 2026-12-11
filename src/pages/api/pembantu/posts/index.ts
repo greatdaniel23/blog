@@ -1,3 +1,4 @@
+import { warehouseConflict } from '@/lib/warehouse-publication';
 import type { APIRoute } from 'astro';
 import { getSession } from "@/lib/auth";
 
@@ -59,6 +60,8 @@ export const POST: APIRoute = async ({ locals, cookies, request }) => {
             headers: { 'Content-Type': 'application/json' }
         });
     } catch (error) {
+        const conflict = warehouseConflict(error);
+        if (conflict) return conflict;
         console.error('Create post error:', error);
         return new Response(JSON.stringify({ error: 'Failed to create post' }), { status: 500 });
     }

@@ -116,9 +116,16 @@ export async function syncIndexRetention(env, getToken, fetcher = fetch) {
     const due = await db.prepare(`SELECT u.*,r.published_at FROM blog_retention_urls u JOIN blog_retention_releases r USING(story_id)
       WHERE r.eligible=1 AND u.first_indexed IS NULL AND u.next_check<=? ORDER BY u.next_check,u.post_id LIMIT 6`).bind(now).all();
     const urls = [...due.results];
-    if (!urls.length && (!state.last_success || now - state.last_success >= DAY || state.status !== 'ready')) {
-      const probe = await db.prepare(`SELECT slug FROM posts WHERE is_published=1 AND language='id' ORDER BY pub_date DESC,id DESC LIMIT 1`).first();
-      if (probe) urls.push({ slug: probe.slug });
+    if (!urls.length) {
+      const samples = await db.prepare(`WITH anchor AS (
+        SELECT p.slug FROM posts p WHERE p.is_published=1 AND p.language='id'
+          AND NOT EXISTS(SELECT 1 FROM blog_retention_urls u WHERE u.post_id=p.id)
+        ORDER BY p.pub_date DESC,p.id DESC LIMIT 1)
+        SELECT p.id AS sample_id,p.slug,p.language FROM anchor JOIN posts p ON p.slug IN(anchor.slug,anchor.slug||'-en')
+        LEFT JOIN blog_warehouse_gsc_sample s ON s.post_id=p.id
+        WHERE p.is_published=1 AND (s.checked_at IS NULL OR s.slug<>p.slug OR s.checked_at<=? OR ?<>'ready')
+        ORDER BY p.language DESC`).bind(now - DAY, state.status).all();
+      urls.push(...samples.results);
     }
     if (urls.length) {
       await db.prepare('UPDATE blog_retention_sync SET last_attempt=? WHERE id=1 AND owner=?').bind(now, owner).run();
@@ -144,7 +151,11 @@ export async function syncIndexRetention(env, getToken, fetcher = fetch) {
             WHERE post_id=? AND slug=? AND first_indexed IS NULL AND EXISTS(SELECT 1 FROM blog_retention_sync WHERE owner=?)`)
             .bind(checked, result, checked + interval, result, checked, result, checked, url.post_id, url.slug, owner).run();
         } else {
-          await db.prepare('UPDATE blog_retention_sync SET probe_slug=?,probe_at=?,probe_result=? WHERE id=1 AND owner=?')
+          await db.prepare(`INSERT INTO blog_warehouse_gsc_sample(post_id,slug,result,checked_at,property)
+            SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM blog_retention_sync WHERE owner=?)
+            ON CONFLICT(post_id) DO UPDATE SET slug=excluded.slug,result=excluded.result,checked_at=excluded.checked_at,property=excluded.property`)
+            .bind(url.sample_id, url.slug, result, checked, property, owner).run();
+          if (url.language === 'id') await db.prepare('UPDATE blog_retention_sync SET probe_slug=?,probe_at=?,probe_result=? WHERE id=1 AND owner=?')
             .bind(url.slug, checked, result, owner).run();
         }
       }
@@ -180,13 +191,35 @@ export async function retentionStatus(request, env, authenticate) {
       reason='collecting',healthy_days=0 WHERE id=1 AND (normal_hours<>? OR required_days<>?)`).bind(hours, days, hours, days).run();
   }
   const id = Number(new URL(request.url).searchParams.get('item_id'));
-  const [policy, sync, today, item] = await Promise.all([
+  const offset = Math.max(0, Math.min(1000000, Math.floor(Number(new URL(request.url).searchParams.get('offset'))) || 0));
+  const [policy, sync, clock, item] = await Promise.all([
     db.prepare('SELECT * FROM blog_retention_policy WHERE id=1').first(),
     db.prepare('SELECT status,property,last_attempt,last_success,probe_slug,probe_result,probe_at FROM blog_retention_sync WHERE id=1').first(),
-    db.prepare(`SELECT date('now','+8 hours') AS day,
-      (SELECT count(*) FROM blog_retention_releases WHERE local_day=date('now','+8 hours')) AS used,
-      (SELECT count(*) FROM blog_retention_queue WHERE status='pending') AS queued`).first(),
+    db.prepare('SELECT * FROM blog_warehouse_clock').first(),
     id > 0 && Number.isSafeInteger(id) ? db.prepare('SELECT status,note,created_at FROM blog_retention_queue WHERE work_item_id=? ORDER BY rowid DESC LIMIT 1').bind(id).first() : null
   ]);
-  return json({ data: { policy, sync, today, item, can_configure: authenticate(request, env, 'publish:editorial').authorized } });
+  const canConfigure = authenticate(request, env, 'publish:editorial').authorized;
+  if (id > 0) return json({ data: { policy, sync, today: { day: clock.local_day, used: clock.used }, item, can_configure: canConfigure } });
+  const pageSize = 12;
+  const [counts, inventory, production, totals, signals, samples] = await Promise.all([
+    db.prepare(`SELECT count(*) AS total,count(*) FILTER(WHERE state='pending') AS stocked,
+      count(*) FILTER(WHERE state='awaiting') AS awaiting,count(*) FILTER(WHERE state='needs_review') AS review FROM blog_warehouse_inventory`).first(),
+    db.prepare(`SELECT work_item_id,title,state,created_at,note,retry_at FROM blog_warehouse_inventory
+      ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'needs_review' THEN 1 ELSE 2 END,created_at,queue_order,work_item_id LIMIT ? OFFSET ?`).bind(pageSize,offset).all(),
+    db.prepare('SELECT coalesce(sum(posts_per_week),0) AS weekly_target FROM pillar_config WHERE is_active=1 AND posts_per_week>0').first(),
+    db.prepare(`SELECT count(*) AS tracked,count(u.first_indexed) AS indexed,
+      count(*) FILTER(WHERE u.first_indexed IS NULL AND r.published_at+?<=?) AS overdue
+      FROM blog_retention_urls u JOIN blog_retention_releases r USING(story_id) WHERE r.eligible=1`).bind(policy.normal_hours*HOUR,clock.observed_at).first(),
+    db.prepare(`SELECT p.language,u.slug,r.published_at,u.result,u.first_indexed,u.last_checked
+      FROM blog_retention_urls u JOIN blog_retention_releases r USING(story_id) JOIN posts p ON p.id=u.post_id
+      WHERE r.eligible=1 ORDER BY (u.first_indexed IS NULL AND r.published_at+?<=?) DESC,r.published_at DESC,r.story_id,p.language DESC LIMIT 12`)
+      .bind(policy.normal_hours*HOUR,clock.observed_at).all(),
+    db.prepare(`SELECT p.language,s.slug,s.result,s.checked_at,s.property FROM blog_warehouse_gsc_sample s JOIN posts p ON p.id=s.post_id
+      WHERE p.is_published=1 AND p.slug=s.slug ORDER BY s.checked_at DESC,p.language DESC LIMIT 6`).all()
+  ]);
+  return json({ data: { policy, sync, today: { day:clock.local_day, used:clock.used, queued:counts.stocked }, item, can_configure:canConfigure,
+    warehouse:{ ...counts,...production,items:inventory.results,offset,page_size:pageSize,interval_seconds:clock.interval_seconds,
+      next_at:counts.stocked ? clock.next_tick_at : null },
+    gsc:{ ...totals,fresh:sync.status==='ready' && sync.last_success>=clock.observed_at-30*HOUR,urls:signals.results,samples:samples.results }
+  } });
 }

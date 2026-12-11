@@ -153,17 +153,25 @@ export default function PostForm({ initialData, isEditing = false, onSubmit, api
                 </div>
 
                 <div className="wp-form-group" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <label className="wp-switch">
-                        <input
-                            type="checkbox"
-                            checked={formData.is_published}
-                            onChange={handleSwitchChange}
-                        />
-                        <span className="wp-slider round"></span>
-                    </label>
-                    <span className="wp-form-label" style={{ marginBottom: 0 }}>
-                        {formData.is_published ? 'Published' : 'Draft'}
-                    </span>
+                    {initialData?.is_published ? (
+                        <>
+                            <label className="wp-switch">
+                                <input
+                                    type="checkbox"
+                                    checked={formData.is_published}
+                                    onChange={handleSwitchChange}
+                                />
+                                <span className="wp-slider round"></span>
+                            </label>
+                            <span className="wp-form-label" style={{ marginBottom: 0 }}>
+                                {formData.is_published ? 'Published' : 'Draft'}
+                            </span>
+                        </>
+                    ) : (
+                        <span className="wp-form-label" style={{ marginBottom: 0 }}>
+                            Draft · Verifikasi dan distribusi melalui <a href="https://website.alphadigitalagency.id/website">Content Board</a>
+                        </span>
+                    )}
                 </div>
 
                 <div className="wp-form-actions">
