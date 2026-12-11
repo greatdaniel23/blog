@@ -55,19 +55,32 @@ async function checkServer(port) {
 
   const legacy = '/blog/revpar-adr-occupancy-3-angka-yang-menentukan-revenue-hotel-anda-en';
   const canonical = '/blog/revpar-adr-occupancy-3-numbers-that-determine-your-hotel-revenue-en';
-  for (const path of [legacy, '/en' + legacy, '/en' + legacy + '/']) {
-    const response = await get(path + '?utm_source=gsc', 301);
+  const redirects = [
+    [legacy, canonical],
+    ['/en' + legacy, canonical],
+    ['/en' + legacy + '/', canonical],
+    ['/blog/ai-untuk-bisnis-hotel-en', '/blog/ai-for-hotel-business-real-applications-en'],
+    ['/blog/cara-meningkatkan-repeat-guest-bali-en', '/blog/how-to-increase-repeat-guests-bali-strategic-guide-en'],
+    ['/blog/chatbot-untuk-hotel-en', '/blog/hotel-chatbots-ai-booking-assistant-en'],
+    ['/blog/google-ads-untuk-hotel-en', '/blog/google-ads-for-hotels-campaign-guide-en'],
+    ['/blog/panduan-google-ads-hotel', '/blog/google-ads-untuk-hotel'],
+    ['/blog/panduan-komprehensif-cara-dapat-tamu-hotel-tanpa-ota-en', '/blog/guide-how-to-get-hotel-guests-without-otas-bali-en'],
+    ['/blog/pentingnya-google-analytics-google-tag-manager-hotel', '/blog/cara-tracking-konversi-booking-villa-bali'],
+  ];
+  for (const [from, to] of redirects) {
+    const response = await get(from + '?utm_source=gsc', 301);
     const location = response.headers.get('location');
-    assert.ok(location, 'Redirect must include a Location header');
-    assert.equal(new URL(location, response.url).href, new URL(canonical + '?utm_source=gsc', response.url).href);
+    assert.ok(location, `Missing Location for ${from}`);
+    assert.equal(new URL(location, response.url).href, new URL(to + '?utm_source=gsc', response.url).href, from);
   }
   await get('/en/blog');
   await get('/en/blog/missing-article-for-routing-test', 404);
   const consultation = await (await get('/en/consultation')).text();
   assert.match(consultation, /<html\b[^>]*\blang="en"/);
-  assert.ok(consultation.includes('href="https://alphadigitalagency.id/en/consultation"'));
+  assert.ok(consultation.includes('rel="canonical" href="https://alphadigitalagency.id/en/consultation"'));
+  assert.match(consultation, /<form\b/);
   assert.match(consultation, /Tell us where your hospitality business needs momentum/);
-  console.log('PASS  RevPAR redirects, tracking parameters, English blog and consultation, and genuine 404');
+  console.log('PASS  Eight former article URLs, tracking parameters, English blog and consultation, and genuine 404');
 }
 
 const [mode, port = '4321', ...extra] = process.argv.slice(2);
