@@ -43,11 +43,13 @@ export function optionsFrom(params) {
   return options;
 }
 
-export function alphaUrl(raw) {
+export function alphaUrl(raw, includeSubdomains=false) {
   try {
     const url=new URL(raw);
+    const hostAllowed=['alphadigitalagency.id','www.alphadigitalagency.id'].includes(url.hostname) ||
+      (includeSubdomains && url.hostname.endsWith('.alphadigitalagency.id'));
     if (['http:','https:'].includes(url.protocol) && !url.port && !url.username && !url.password &&
-        ['alphadigitalagency.id','www.alphadigitalagency.id'].includes(url.hostname)) return url;
+        hostAllowed) return url;
   } catch {}
   return null;
 }
@@ -87,7 +89,7 @@ export function detectLostKeywords(rows, endDate, options=defaults, publications
   const currentStart=end-options.comparison_days+1, baselineEnd=currentStart-1, baselineStart=currentStart-options.baseline_days;
   const queries=new Map();
   for (const [date,page,rawQuery,clicks,impressions,position] of rows) {
-    const day=dayNumber(date), url=alphaUrl(page);
+    const day=dayNumber(date), url=alphaUrl(page,true);
     if (!url || !Number.isFinite(day) || day<start || day>end || !Number.isFinite(impressions) || impressions<=0 || !Number.isFinite(clicks) || clicks<0) continue;
     const query=String(rawQuery??'').trim().toLocaleLowerCase('id');
     if (!query || (options.exclude_brand && /\balpha[\s.-]*digital(?:[\s.-]*agency)?\b/i.test(query))) continue;
@@ -112,8 +114,9 @@ export function detectLostKeywords(rows, endDate, options=defaults, publications
       pairs.push({url,days,dates,first,last,baseline,current,change,position_change,reappeared,days_missing:end-last,baselineEnd,prior:period(days,start,baselineEnd)});
     }
     for (const pair of pairs) {
-      const path=new URL(pair.url).pathname;
-      if (!path.includes(options.page_filter)) continue;
+      const source=alphaUrl(pair.url);
+      if (!source || !source.pathname.includes(options.page_filter)) continue;
+      const path=source.pathname;
       const alternatives=pairs.filter(a=>a!==pair && a.current.days).map(a=>{
         // A page must gain exposure, with evidence in the period when the source lost visibility.
         const since=Math.max(currentStart,pair.last+1);

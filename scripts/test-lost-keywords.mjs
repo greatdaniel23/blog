@@ -33,6 +33,13 @@ test('concurrent visibility on an established URL is insufficient to classify a 
   const row=source([...before,...rows(baseline,30,2,other),...rows(current,20,2,other)]);
   assert.equal(row.classification,'LOST');assert.equal(row.alternative_urls[0].gained_visibility,false);
 });
+test('cross-URL evidence includes other hosts in the verified domain without selecting them as source articles',()=>{
+  const sibling='https://bisnis.alphadigitalagency.id/blog/hotel';
+  const lookalike='https://alphadigitalagency.id.example/blog/hotel';
+  const {results}=detectLostKeywords([...before,...rows(current,12,4,sibling),...rows(current,30,3,lookalike)],end);
+  assert.equal(results.length,1);assert.equal(results[0].classification,'TRANSFERRED');
+  assert.deepEqual(results[0].alternative_urls.map(row=>row.url),[sibling]);
+});
 test('weights position and CTR and deduplicates active days, including missing rank observations',()=>{
   const data=rows([-34,-34,-31],1,1);data[0]=[isoDay(last-34),page,query,3,9,3];data[2][5]=null;
   const row=source(data);assert.equal(row.baseline.days,2);assert.equal(row.baseline.position,2.8);
