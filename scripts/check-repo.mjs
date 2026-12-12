@@ -61,6 +61,10 @@ async function checkServer(port) {
     ['/en' + legacy + '/', canonical],
     ['/blog/ai-untuk-bisnis-hotel-en', '/blog/ai-for-hotel-business-real-applications-en'],
     ['/blog/cara-meningkatkan-repeat-guest-bali-en', '/blog/how-to-increase-repeat-guests-bali-strategic-guide-en'],
+    ['/blog/cara-increase-repeat-guest-bali', '/blog/cara-meningkatkan-repeat-guest-bali'],
+    ['/en/blog/cara-increase-repeat-guest-bali/', '/blog/how-to-increase-repeat-guests-bali-strategic-guide-en'],
+    ['/blog/digital-agency-bali-hotel-vill/', '/blog/digital-agency-bali-hotel-villa'],
+    ['/en/blog/digital-agency-bali-hotel-vill', '/blog/digital-agency-bali-hotel-villa-en'],
     ['/blog/chatbot-untuk-hotel-en', '/blog/hotel-chatbots-ai-booking-assistant-en'],
     ['/blog/google-ads-untuk-hotel-en', '/blog/google-ads-for-hotels-campaign-guide-en'],
     ['/blog/panduan-google-ads-hotel', '/blog/google-ads-untuk-hotel'],
@@ -80,7 +84,7 @@ async function checkServer(port) {
   assert.ok(consultation.includes('rel="canonical" href="https://alphadigitalagency.id/en/consultation"'));
   assert.match(consultation, /<form\b/);
   assert.match(consultation, /Tell us where your hospitality business needs momentum/);
-  console.log('PASS  Eight former article URLs, tracking parameters, English blog and consultation, and genuine 404');
+  console.log(`PASS  ${redirects.length} article redirects, tracking parameters, English blog and consultation, and genuine 404`);
 }
 
 const [mode, port = '4321', ...extra] = process.argv.slice(2);

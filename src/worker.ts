@@ -10,8 +10,8 @@ const CANONICAL_ORIGIN = 'https://alphadigitalagency.id';
 const NOINDEX = 'noindex, nofollow';
 
 // Legacy URL → English URL standard (Daniel decision 2026-08-05, KG-SEO v3 Phase A).
-// Old service-page URLs 301 to their /services/* homes. Exact-path map; trailing
-// slash normalized before lookup. Subpaths (/ai-agent/demo, /booking/*) untouched.
+// Match only known legacy paths, ignoring trailing slashes. Leave subpaths
+// such as /ai-agent/demo and /booking/* to their own routes.
 const LEGACY_REDIRECTS: Record<string, string> = {
 	// /layanan → /services (Daniel decision 2026-08-05: temporary target, GSC
 	// manual update to follow; /services is the service hub index page).
@@ -21,7 +21,16 @@ const LEGACY_REDIRECTS: Record<string, string> = {
 	'/en/ai-agent': '/en/services/ai-agent',
 	'/booking-engine': '/services/booking-engine',
 	'/en/booking-engine': '/en/services/booking-engine',
+	'/growth-data': '/services/seo-data',
+	'/id/growth-data': '/services/seo-data',
+	'/en/growth-data': '/en/services/seo-data',
+	'/services/blog': '/blog',
+	'/services/growth/blog': '/blog',
+	'/id/blog/digital-agency-bali-hotel-villa': '/blog/digital-agency-bali-hotel-villa',
+	'/llm.txt': '/llms.txt',
 	'/sitemap-static.xml': '/sitemap.xml',
+	'/page-sitemap.xml': '/sitemap.xml',
+	'/PAGE-SITEMAP.XML': '/sitemap.xml',
 };
 
 function mustRedirectToCanonical(hostname: string): boolean {
@@ -56,15 +65,14 @@ export function createExports(manifest: SSRManifest) {
 			async fetch(request: IncomingRequest, env: WorkerRuntime['env'], context: WorkerRuntime['ctx']): Promise<Response> {
 				const incoming = new URL(request.url);
 
-				// Legacy service-URL 301s — run BEFORE the /en/ rewrite so both
-				// the bare and /en/ forms map explicitly (locale prefix preserved).
+				// Resolve the original locale and path before Astro handles the request.
 				const pathForRedirect = incoming.pathname.replace(/\/+$/, '') || '/';
 				const legacyTarget = LEGACY_REDIRECTS[pathForRedirect];
 				if (legacyTarget) {
 					return new Response(null, {
 						status: 301,
 						headers: {
-							Location: legacyTarget,
+							Location: legacyTarget + incoming.search,
 							'Cache-Control': 'public, max-age=3600',
 						},
 					});
