@@ -10,8 +10,8 @@ const CANONICAL_ORIGIN = 'https://alphadigitalagency.id';
 const NOINDEX = 'noindex, nofollow';
 
 // Legacy URL → English URL standard (Daniel decision 2026-08-05, KG-SEO v3 Phase A).
-// Old service-page URLs 301 to their /services/* homes. Exact-path map; trailing
-// slash normalized before lookup. Subpaths (/ai-agent/demo, /booking/*) untouched.
+// Match only known legacy paths, ignoring trailing slashes. Leave subpaths
+// such as /ai-agent/demo and /booking/* to their own routes.
 const LEGACY_REDIRECTS: Record<string, string> = {
 	// /layanan → /services (Daniel decision 2026-08-05: temporary target, GSC
 	// manual update to follow; /services is the service hub index page).
@@ -21,30 +21,16 @@ const LEGACY_REDIRECTS: Record<string, string> = {
 	'/en/ai-agent': '/en/services/ai-agent',
 	'/booking-engine': '/services/booking-engine',
 	'/en/booking-engine': '/en/services/booking-engine',
-
-	// Blog EN slug redirects (2026-08-24)
-	'/blog/cara-membuat-website-hotel-booking-langsung-en': '/blog/how-to-create-a-hotel-website-for-direct-booking-bali-en',
-	'/blog/memilih-digital-agency-di-bali-untuk-hotel-dan-villa-panduan-strategis-2026-en': '/blog/choosing-a-digital-agency-in-bali-for-hotels-and-villas-2026-en',
-	'/blog/cara-meningkatkan-direct-booking-untuk-villa-bali-strategi-praktis-memaksimalkan-pendapatan-en': '/blog/how-to-increase-direct-booking-for-bali-villas-en',
-	'/blog/digital-marketing-villa-bali-panduan-langkah-demi-langkah-en': '/blog/digital-marketing-for-bali-villas-step-by-step-guide-en',
-	'/blog/data-dulu-baru-ads-en': '/blog/data-first-then-ads-lombok-case-study-en',
-	'/blog/panduan-strategi-seo-untuk-website-hotel-villa-di-bali-tahun-2026-en': '/blog/seo-strategy-guide-for-hotel-villa-websites-bali-2026-en',
-	'/blog/cara-meningkatkan-repeat-guest-hotel-villa-bali-en': '/blog/how-to-increase-repeat-guests-hotels-villas-bali-en',
-	'/blog/revpar-adr-occupancy-3-angka-yang-menentukan-revenue-hotel-anda-en': '/blog/revpar-adr-occupancy-3-numbers-that-determine-your-hotel-revenue-en',
-	'/blog/roas-iklan-hotel-berapa-yang-sehat-dan-cara-mengukurnya-en': '/blog/hotel-ads-roas-healthy-benchmark-and-how-to-measure-en',
-	'/blog/dashboard-analytics-all-in-one-untuk-klien-digital-marketing-bali-en': '/blog/all-in-one-analytics-dashboard-for-digital-marketing-bali-en',
-	'/blog/review-online-hotel-cara-kelola-bali-en': '/blog/how-to-manage-online-hotel-reviews-in-bali-en',
-	'/blog/rate-parity-adalah-pengaruhnya-ke-strategi-channel-hotel-en': '/blog/what-is-rate-parity-impact-on-hotel-channel-strategy-en',
-	'/blog/jasa-digital-marketing-bali-untuk-hotel-villa-cara-memilih-partner-en': '/blog/digital-marketing-services-bali-for-hotels-villas-how-to-choose-en',
-	'/blog/cara-meningkatkan-direct-booking-dari-website-sampai-tracking-en': '/blog/how-to-increase-direct-bookings-from-website-to-tracking-en',
-	'/blog/seo-untuk-hotel-villa-bali-en': '/blog/seo-for-bali-hotels-and-villas-en',
-	'/blog/booking-engine-adalah-en': '/blog/what-is-a-booking-engine-guide-for-bali-hotels-and-villas-en',
-	'/blog/google-tag-manager-adalah-en': '/blog/google-tag-manager-for-hotels-booking-tracking-guide-en',
-	'/blog/cara-tracking-konversi-booking-villa-bali-en': '/blog/how-to-track-bali-villa-booking-conversions-ga4-gtm-guide-en',
-	'/blog/revolusi-reservasi-hotel-ai-agent-booking-engine-en': '/blog/hotel-reservation-revolution-ai-agent-booking-engine-en',
-	'/blog/esensi-digital-marketing-dan-strategi-distribusi-informasi-en': '/blog/the-essence-of-digital-marketing-and-information-distribution-strategy-en',
-	'/blog/era-baru-google-ads-mengapa-alpha-digital-agency-memilih-integrasi-llm-anthropic-di-2026-en': '/blog/new-era-of-google-ads-ai-hotel-villa-advertising-2026-en',
-	'/blog/google-analytics-4-adalah-en': '/blog/what-is-google-analytics-4-ga4-guide-for-hotels-en',
+	'/growth-data': '/services/seo-data',
+	'/id/growth-data': '/services/seo-data',
+	'/en/growth-data': '/en/services/seo-data',
+	'/services/blog': '/blog',
+	'/services/growth/blog': '/blog',
+	'/id/blog/digital-agency-bali-hotel-villa': '/blog/digital-agency-bali-hotel-villa',
+	'/llm.txt': '/llms.txt',
+	'/sitemap-static.xml': '/sitemap.xml',
+	'/page-sitemap.xml': '/sitemap.xml',
+	'/PAGE-SITEMAP.XML': '/sitemap.xml',
 };
 
 function mustRedirectToCanonical(hostname: string): boolean {
@@ -79,15 +65,14 @@ export function createExports(manifest: SSRManifest) {
 			async fetch(request: IncomingRequest, env: WorkerRuntime['env'], context: WorkerRuntime['ctx']): Promise<Response> {
 				const incoming = new URL(request.url);
 
-				// Legacy service-URL 301s — run BEFORE the /en/ rewrite so both
-				// the bare and /en/ forms map explicitly (locale prefix preserved).
+				// Resolve the original locale and path before Astro handles the request.
 				const pathForRedirect = incoming.pathname.replace(/\/+$/, '') || '/';
 				const legacyTarget = LEGACY_REDIRECTS[pathForRedirect];
 				if (legacyTarget) {
 					return new Response(null, {
 						status: 301,
 						headers: {
-							Location: legacyTarget,
+							Location: legacyTarget + incoming.search,
 							'Cache-Control': 'public, max-age=3600',
 						},
 					});

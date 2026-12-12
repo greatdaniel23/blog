@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { getLocaleFromPath } from './i18n/utils';
+import { legacyArticleTarget, publishedEnglishArticle } from './lib/blog-redirects';
 
 export const onRequest = defineMiddleware(async (context, next) => {
     const { url, cookies, locals, request } = context;
@@ -7,6 +8,22 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // ── Locale detection ──────────────────────────────────────────────────────
     // The Workers entry point sets the header; the dev server serves /en/ directly.
     locals.locale = request.headers.get('X-Locale') === 'en' ? 'en' : getLocaleFromPath(url.pathname);
+
+    if (!context.isPrerendered && /^\/(?:en\/)?blog\//.test(url.pathname)) {
+        let target = legacyArticleTarget(url.pathname);
+        if (!target) {
+            const match = /^\/en\/blog\/([a-z0-9][a-z0-9-]*)\/*$/.exec(url.pathname);
+            if (match && locals.runtime?.env.DB) {
+                target = await publishedEnglishArticle(locals.runtime.env.DB, match[1]);
+            }
+        }
+        if (target) {
+            return new Response(null, {
+                status: 301,
+                headers: { Location: target + url.search, 'Cache-Control': 'public, max-age=3600' },
+            });
+        }
+    }
 
     // ── No-trailing-slash canonicalization (301) ─────────────────────────────
     // SAFE re-implementation of no-slash canonicalization WITHOUT flipping the

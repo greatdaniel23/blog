@@ -1,7 +1,8 @@
 ---
 import { Image } from "astro:assets";
 import { marked } from "marked";
-import { normalizeContactHrefs } from "../../lib/contact-links";
+import { normalizeArticleHrefs } from "../../lib/article-links";
+import { legacyArticleTarget } from "../../lib/blog-redirects";
 import { blogAuthorName } from "../../lib/blog-author";
 import SwissLayout from "../../components/SwissLayout.astro";
 import FormattedDate from "../../components/FormattedDate.astro";
@@ -195,7 +196,7 @@ function toISO(d: string | null | undefined): string | undefined {
 // future-dated Article entity on 2 posts (P0a). Belt-and-suspenders: even after the
 // D1 content is cleaned, the template refuses to render body scripts.
 const rawContent = post ? String(marked.parse(post.content)) : "";
-const content = normalizeContactHrefs(rawContent)
+const content = normalizeArticleHrefs(rawContent, postLocale)
 	.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
 	.replace(/<h1(\s[^>]*)?>/gi, "<h2$1>")
 	.replace(/<\/h1>/gi, "</h2>")
@@ -434,7 +435,9 @@ if (post) {
 			const md = m.metadata ?? {};
 			// Old chunks lack a language field (pre-re-sync) — treat missing as 'id'.
 			if ((md.language ?? "id") !== language) continue;
-			const hitSlug = String(md.slug ?? md.doc_id ?? "").replace(/^blog_/, "");
+			// The search index may still reference an article's former slug.
+			const indexedPath = "/blog/" + String(md.slug ?? md.doc_id ?? "").replace(/^blog_/, "");
+			const hitSlug = (legacyArticleTarget(indexedPath) ?? indexedPath).slice("/blog/".length);
 			if (!hitSlug || hitSlug === post.slug || hitSlug === twinSlug || hitSlug === fallbackTwinSlug) continue;
 			if (/-en-en/.test(hitSlug)) continue;
 			let score = m.score;
