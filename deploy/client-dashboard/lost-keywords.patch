@@ -1,0 +1,27 @@
+--- a/index.js
++++ b/index.js
+@@ -1,3 +1,5 @@
++import { lostKeywordReport, syncLostKeywords } from "./lost-keywords-api.mjs";
++import lostKeywordPanel from "./lost-keywords-panel.source.txt";
+ import { retentionStatus, syncIndexRetention } from "./index-retention.mjs";
+ import { authorizePublication, dispatchPublications, matchesReceipt } from "./retention-publish.mjs";
+ import retentionPanel from "./retention-panel.source.txt";
+@@ -6528,6 +6530,7 @@
+     if (event.cron === "*/10 * * * *") {
+       ctx.waitUntil(syncBlogConversion(env,getAccessToken));
+       ctx.waitUntil(syncIndexRetention(env,getAccessToken));
++      ctx.waitUntil(syncLostKeywords(env,getAccessToken));
+       ctx.waitUntil(dispatchPublications(env.BLOG_DB,retentionHooks(env)));
+     }
+   },
+@@ -6550,6 +6553,10 @@
+     if (edgeAuth.response) return edgeAuth.response;
+     const req = edgeAuth.email ? new Request(request, { headers: { ...Object.fromEntries(request.headers.entries()), "Cf-Access-Authenticated-User": edgeAuth.email } }) : request;
+     if (url.hostname === "website.alphadigitalagency.id") {
++      if (path === "/api/website/gsc_detect_lost_keywords") return lostKeywordReport(req,env,authenticateEditorialRequest,getAccessToken);
++      if (path === "/assets/lost-keywords-panel.js" && request.method === "GET") {
++        return new Response(lostKeywordPanel,{headers:{"Content-Type":"text/javascript; charset=utf-8","Cache-Control":"private, no-cache","X-Content-Type-Options":"nosniff"}});
++      }
+       if (path === "/api/website/retention-schedule") return retentionStatus(req,env,authenticateEditorialRequest);
+       if (request.method === "GET" && (path === "/assets/editorial-navigation.js" || path === "/assets/editorial-workflow.css")) {
+         const css = path.endsWith(".css");

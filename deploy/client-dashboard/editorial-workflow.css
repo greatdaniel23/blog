@@ -92,6 +92,17 @@
 .ed-metrics dd {margin:5px 0 0;font-size:clamp(1.55rem,3vw,2.15rem);line-height:1.08;letter-spacing:-.04em;font-weight:670;font-variant-numeric:tabular-nums}
 .ed-metrics .ed-hint {font-size:.74rem;line-height:1.5;font-weight:450;letter-spacing:0;color:var(--ed-muted)}
 .ed-table-wrap {width:100%;max-width:100%;overflow:auto;margin-top:10px}
+.ed-keyword-results {display:grid;gap:16px;min-width:0}
+.ed-keyword-controls {display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.ed-keyword-controls label {display:grid;gap:5px;font-size:.85rem;font-weight:600}
+.ed-keyword-controls :is(input,select) {max-width:100%;padding:.45rem .65rem;font:inherit;color:inherit;background:white;border:1px solid #b8c9c2;border-radius:5px}
+.ed-keyword-controls input[type=number] {width:7rem}
+.ed-keyword-controls label:has(input[type=checkbox]) {display:flex;align-items:center;align-self:center}
+.ed-keyword-filters details {margin-top:12px}
+.ed-keyword-filters details .ed-keyword-controls {margin-top:12px}
+.ed-keyword-filters summary,.ed-keyword-detail summary {cursor:pointer;color:var(--ed-accent);font-weight:600}
+.ed-keyword-detail {margin-top:6px}
+.ed-keyword-detail[open] {min-width:min(18rem,70vw)}
 .ed-body table {width:100%;border-collapse:collapse;font-size:.85rem}
 .ed-body th,.ed-body td {text-align:start;padding:11px 9px;border-bottom:1px solid var(--ed-border);vertical-align:top}
 .ed-body th {font-weight:620;font-size:.77rem;color:var(--ed-muted);background:#f6f8f6}

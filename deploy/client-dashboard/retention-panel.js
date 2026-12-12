@@ -1,4 +1,5 @@
 import { journeyCards } from './alpha-blog-discovery.js';
+import { mountLostKeywords } from './lost-keywords-panel.js';
 import { el, routeLink, startEditorial, stockStates, workId } from './editorial-navigation.js';
 
 const endpoint = '/api/website/retention-schedule';
@@ -345,6 +346,7 @@ async function refresh(view) {
   }
 }
 function mountPage(body,route) {
+  if (route.page==='lost-keywords') return mountLostKeywords(body);
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Makassar'}).format(new Date());
   const view={body,route,today,month:today.slice(0,7),day:'',offset:0,run:0};
   const loading=el('p','Memuat data…','ed-empty');loading.setAttribute('role','status');body.append(loading);

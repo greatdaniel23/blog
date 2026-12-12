@@ -1,5 +1,6 @@
 export const pages = {
   overview: { label:'Ringkasan', title:'Ringkasan editorial', description:'Pantau pekerjaan yang perlu ditangani dan artikel yang sudah terbit.' },
+  'lost-keywords': { label:'Discovery Kata Kunci', title:'Deteksi kata kunci yang hilang', description:'Bandingkan impresi kueri per halaman dan periksa perpindahan ke URL lain sebelum memilih konten untuk dioptimasi.' },
   ideas: { label:'Ide & Pilar', title:'Ide & Pilar', description:'Pilih topik, tentukan pilar, dan atur jumlah draf yang perlu dibuat setiap minggu.',
     sections:{ pillars:['Pilar & target','hub'], keywords:['Kata kunci','dataset'], calendar:['Kalender produksi'] } },
   production: { label:'Produksi & QC', title:'Produksi & QC', description:'Periksa draf, tambahkan pengalaman Daniel, lalu verifikasi pasangan Indonesia dan Inggris untuk masuk gudang.', native:'view_kanban' },
@@ -77,7 +78,7 @@ function shell(layout) {
   });
   const links={};
   for (const [page,meta] of Object.entries(pages)) {
-    if (page==='ideas') nav.append(el('span','Alur konten','ed-nav-label'));
+    if (page==='lost-keywords') nav.append(el('span','Alur konten','ed-nav-label'));
     if (page==='settings') nav.append(el('span','Administrasi','ed-nav-label'));
     links[page]=routeLink(meta.label,page);
     nav.append(links[page]);
